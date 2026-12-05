@@ -27,3 +27,14 @@ uint32_t bin_search_exact(const uint32_t size, F get_val, const T val) {
   }
   return result;
 }
+
+template <class T> void clamp(T low, T high, T *val) {
+  if (*val < low)
+    *val = low;
+  else if (*val > high)
+    *val = high;
+}
+
+template <class T> void verify_in_range(T lower, T upper, T *val) {
+  if (!(lower <= *val && *val < upper)) *val = lower;
+}

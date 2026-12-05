@@ -42,11 +42,6 @@ void recorder_toggle(ViewState &view_state, const State &state, Sync &sync) {
   }
 
   const char *dir = view_state.preferences_state.recordings_dir;
-  char default_dir[512];
-  if (!dir || dir[0] == '\0') {
-    recorder_default_dir(default_dir, sizeof(default_dir));
-    dir = default_dir;
-  }
   if (dir[0] == '\0') {
     notify_error(view_state.notifications, 0,
                  "No recordings folder: set one in Preferences.");
@@ -300,8 +295,8 @@ void recorder_loop(Sync &sync) {
 }
 // NOLINTEND(clang-analyzer-unix.Stream)
 
-void recorder_default_dir(char *out, const uint32_t size) {
-  return paths_default_out_dir(out, size, "recordings");
+void recorder_default_dir(Path *out) {
+  return paths_default_out_dir("recordings", out);
 }
 
 const char *recorder_toggle_label(ViewState &view_state, char *buf,

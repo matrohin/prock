@@ -11,4 +11,5 @@ ExcludeHeaderFilterRegex: 'third-party/'
 #   performance-enum-size                  -> not worth shrinking every enum's storage
 #   bugprone-easily-swappable-parameters   -> heuristic, rarely actionable
 #   llvm-use-ranges                        -> suggests llvm:: helpers we don't depend on
-Checks: '-*,clang-analyzer-*,llvm-*,bugprone-*,performance-*,-llvm-header-guard,-llvm-include-order,-bugprone-suspicious-include,-bugprone-unchecked-string-to-number-conversion,-bugprone-narrowing-conversions,-bugprone-throwing-static-initialization,-performance-enum-size,-bugprone-easily-swappable-parameters,-llvm-use-ranges'
+#   bugprone-signed-bitwise                -> imgui flags trigger it quite a lot
+Checks: '-*,clang-analyzer-*,llvm-*,bugprone-*,performance-*,-llvm-header-guard,-llvm-include-order,-bugprone-signed-bitwise,-bugprone-suspicious-include,-bugprone-unchecked-string-to-number-conversion,-bugprone-narrowing-conversions,-bugprone-throwing-static-initialization,-performance-enum-size,-bugprone-easily-swappable-parameters,-llvm-use-ranges'

@@ -8,14 +8,14 @@
 #include <linux/limits.h>
 #include <sys/stat.h>
 
-void paths_default_out_dir(char *out, const uint32_t size, const char *subdir) {
+void paths_default_out_dir(const char *subdir, Path *out) {
   const char *home = getenv("HOME");
   if (!home) {
-    out[0] = '\0';
+    (*out)[0] = '\0';
     return;
   }
-  const int n = snprintf(out, size, "%s/prock/%s", home, subdir);
-  if (n < 0 || static_cast<uint32_t>(n) >= size) out[0] = '\0';
+  const int n = snprintf(*out, PATH_LIMIT, "%s/prock/%s", home, subdir);
+  if (n < 0 || static_cast<uint32_t>(n) >= PATH_LIMIT) (*out)[0] = '\0';
 }
 
 bool paths_ensure_parent_dir(const char *out_path) {

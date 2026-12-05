@@ -18,8 +18,8 @@
 
 extern char **environ;
 
-void dump_writer_default_dir(char *out, const uint32_t size) {
-  return paths_default_out_dir(out, size, "dumps");
+void dump_writer_default_dir(Path *path) {
+  return paths_default_out_dir("dumps", path);
 }
 
 DumpResponse dump_writer_write(const DumpRequest &request,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/base.h"
+#include "paths.h"
 
 #include <atomic>
 #include <limits.h>
@@ -28,4 +29,4 @@ DumpResponse dump_writer_write(const DumpRequest &request,
 
 // Default folder for core dumps ("$HOME/prock-dumps", or under /tmp if $HOME is
 // unset). Used to seed the preference and as the fallback when it is empty.
-void dump_writer_default_dir(char *out, uint32_t size);
+void dump_writer_default_dir(Path *path);

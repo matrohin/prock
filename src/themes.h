@@ -12,35 +12,36 @@
 
 #include "imgui.h"
 
-enum class Theme : uint8_t {
-  Dark,
-  Light,
-  Classic,
-  Enemymouse,
-  Nord,
-  Onenord,
-  EverforestDark,
-  EverforestLight,
-  COUNT
+enum Theme {
+  eTheme_FIRST,
+  eTheme_Dark = eTheme_FIRST,
+  eTheme_Light,
+  eTheme_Classic,
+  eTheme_Enemymouse,
+  eTheme_Nord,
+  eTheme_Onenord,
+  eTheme_EverforestDark,
+  eTheme_EverforestLight,
+  eTheme_COUNT
 };
 
 inline const char *theme_name(const Theme theme) {
   switch (theme) {
-  case Theme::Dark:
+  case eTheme_Dark:
     return "Dark";
-  case Theme::Light:
+  case eTheme_Light:
     return "Light";
-  case Theme::Classic:
+  case eTheme_Classic:
     return "Classic";
-  case Theme::Enemymouse:
+  case eTheme_Enemymouse:
     return "Enemymouse";
-  case Theme::Nord:
+  case eTheme_Nord:
     return "Nord";
-  case Theme::Onenord:
+  case eTheme_Onenord:
     return "OneNord";
-  case Theme::EverforestDark:
+  case eTheme_EverforestDark:
     return "Everforest Dark";
-  case Theme::EverforestLight:
+  case eTheme_EverforestLight:
     return "Everforest Light";
   default:
     return "Unknown";
@@ -143,22 +144,22 @@ inline void apply_theme(const Theme theme, ImGuiStyle *dst = nullptr) {
   ImVec4 *colors = style->Colors;
 
   switch (theme) {
-  case Theme::Dark:
+  case eTheme_Dark:
     ImGui::StyleColorsDark(dst);
     set_app_colors_dark();
     break;
 
-  case Theme::Light:
+  case eTheme_Light:
     ImGui::StyleColorsLight(dst);
     set_app_colors_light();
     break;
 
-  case Theme::Classic:
+  case eTheme_Classic:
     ImGui::StyleColorsClassic(dst);
     set_app_colors_dark();
     break;
 
-  case Theme::Enemymouse: {
+  case eTheme_Enemymouse: {
     ImGui::StyleColorsDark(dst);
     colors[ImGuiCol_Text] = ImVec4(0.00f, 1.00f, 1.00f, 1.00f);
     colors[ImGuiCol_TextDisabled] = ImVec4(0.00f, 0.40f, 0.41f, 1.00f);
@@ -215,7 +216,7 @@ inline void apply_theme(const Theme theme, ImGuiStyle *dst = nullptr) {
     break;
   }
 
-  case Theme::Nord: {
+  case eTheme_Nord: {
     // Nord color palette
     // Polar Night (dark backgrounds)
     constexpr ImVec4 nord0(0.18f, 0.20f, 0.25f, 1.00f); // #2E3440
@@ -300,7 +301,7 @@ inline void apply_theme(const Theme theme, ImGuiStyle *dst = nullptr) {
     break;
   }
 
-  case Theme::Onenord: {
+  case eTheme_Onenord: {
     // OneNord: Nord structure + One Dark's more saturated accents
     // Polar Night (slightly darker than Nord for more contrast)
     constexpr ImVec4 on0(0.12f, 0.13f, 0.16f, 1.00f); // #1E2127
@@ -382,7 +383,7 @@ inline void apply_theme(const Theme theme, ImGuiStyle *dst = nullptr) {
     break;
   }
 
-  case Theme::EverforestDark: {
+  case eTheme_EverforestDark: {
     // Everforest (sainnhe), dark medium. Soft, low-glare forest palette.
     constexpr ImVec4 bg0(0.176f, 0.208f, 0.231f, 1.00f);    // #2d353b
     constexpr ImVec4 bg1(0.204f, 0.247f, 0.267f, 1.00f);    // #343f44
@@ -456,7 +457,7 @@ inline void apply_theme(const Theme theme, ImGuiStyle *dst = nullptr) {
     break;
   }
 
-  case Theme::EverforestLight: {
+  case eTheme_EverforestLight: {
     // Everforest light medium. Deeper accents than the dark variant so they
     // read on the cream background.
     constexpr ImVec4 bg0(0.992f, 0.965f, 0.890f, 1.00f);   // #fdf6e3

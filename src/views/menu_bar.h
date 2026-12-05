@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/containers.h"
+#include "paths.h"
 #include "readers/font_list_reader.h"
 #include "themes.h"
 
@@ -9,12 +10,11 @@ struct PreferencesState {
   int target_fps = 60;
   int zoom_scale_pct = 100;
   int window_opacity_pct = 100;
-  char font_path[512] = {};      // Custom UI TTF path, empty = default
-  char mono_font_path[512] = {}; // Custom monospace TTF path, empty = default
-  char dump_dir[512] = {};       // Core dump folder, empty = ~/prock/dumps
-  char recordings_dir[512] =
-      {}; // Recordings folder, empty = ~/prock/recordings
-  Theme theme = Theme::Light;
+  Path font_path = {};      // Custom UI TTF path, empty = default
+  Path mono_font_path = {}; // Custom monospace TTF path, empty = default
+  Path dump_dir = {};       // Core dump, empty = ~/prock/dumps
+  Path recordings_dir = {}; // Recordings, empty = ~/prock/recordings
+  Theme theme = eTheme_Light;
   bool show_preferences_modal = false;
   bool show_about_modal = false;
   bool show_licenses_modal = false;

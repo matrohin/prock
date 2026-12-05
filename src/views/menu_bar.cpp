@@ -179,7 +179,7 @@ static void draw_preferences_modal(PreferencesState &prefs) {
     setting_label("Theme");
     ImGui::SetNextItemWidth(UI_ELEMENT_WIDTH * scale);
     if (ImGui::BeginCombo("##Theme", theme_name(prefs.theme))) {
-      for (int i = 0; i < static_cast<int>(Theme::COUNT); i++) {
+      for (int i = 0; i < static_cast<int>(eTheme_COUNT); i++) {
         const Theme t = static_cast<Theme>(i);
         const bool is_selected = prefs.theme == t;
         if (ImGui::Selectable(theme_name(t), is_selected)) {
@@ -236,6 +236,7 @@ static void draw_preferences_modal(PreferencesState &prefs) {
 
     ImGui::SeparatorText("Fonts");
 
+    // TODO: think about memory mgmt of font paths
     draw_font_picker(
         prefs, "UI Font", "Used for menus, toolbars, charts, and dialogs",
         "Default (Inter)", prefs.font_path, sizeof(prefs.font_path));

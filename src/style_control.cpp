@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-static Theme g_applied_theme = Theme::COUNT;
+static Theme g_applied_theme = eTheme_COUNT;
 static float g_monitor_scale = 1.0f;
 static ImFont *g_mono_font = nullptr;
 static int g_applied_opacity = 0;
@@ -130,13 +130,13 @@ static void register_chart_colormaps() {
 
 static void apply_chart_colormap(const Theme theme) {
   ImPlotColormap cmap = ImPlotColormap_Deep;
-  if (theme == Theme::Nord)
+  if (theme == eTheme_Nord)
     cmap = g_nord_colormap;
-  else if (theme == Theme::Onenord)
+  else if (theme == eTheme_Onenord)
     cmap = g_onenord_colormap;
-  else if (theme == Theme::EverforestDark)
+  else if (theme == eTheme_EverforestDark)
     cmap = g_everforest_dark_colormap;
-  else if (theme == Theme::EverforestLight)
+  else if (theme == eTheme_EverforestLight)
     cmap = g_everforest_light_colormap;
 
   ImPlot::GetStyle().Colormap = cmap;

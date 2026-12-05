@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/channel.h"
+#include "paths.h"
 #include "state/serialize.h"
 
 #include <atomic>
@@ -70,6 +71,6 @@ void recorder_drain_responses(ViewState &view_state, Sync &sync);
 // Recorder thread entry point: owns the FILE* and performs all disk I/O.
 void recorder_loop(Sync &sync);
 
-void recorder_default_dir(char *out, uint32_t size);
+void recorder_default_dir(Path *out);
 
 const char *recorder_toggle_label(ViewState &view_state, char *buf, size_t n);

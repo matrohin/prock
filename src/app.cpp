@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include "actions/elevate.h"
+#include "base/algorithms.h"
 #include "views/entry.h"
 #include "views/vim_nav.h"
 
@@ -13,6 +14,7 @@
 #include <GLES2/gl2.h>
 #include <GLFW/glfw3.h>
 
+#include <cmath>
 #include <cstdio>
 #include <fcntl.h>
 #include <linux/limits.h>
@@ -201,116 +203,213 @@ static void load_borrowed_settings(const char *path) {
   arena.destroy();
 }
 
+namespace {
+
+enum SettingsType {
+  eSettingsType_Bool,
+  eSettingsType_Int,
+  eSettingsType_Float,
+  eSettingsType_Path,
+};
+
+struct SettingsDecl {
+  const char *prefix;
+  SettingsType type;
+  void *value;
+};
+
+struct SettingsRootDecl {
+  Array<SettingsDecl> brief_table;
+  Array<SettingsDecl> system_cpu_chart;
+  Array<SettingsDecl> preferences;
+  ViewState *view_state;
+};
+
+} // namespace
+
+static void set_path_setting(const char *path, Path *out) {
+  if (g_borrowed_config) return;
+  const size_t len = strlen(path);
+  if (len < PATH_LIMIT) memcpy(*out, path, len + 1);
+}
+
+static Array<SettingsDecl>
+view_settings_brief_table_declarations(BumpArena &arena, ViewState *s) {
+  Array<SettingsDecl> result = Array<SettingsDecl>::create(arena, 1);
+  result.data[0] = {"TreeMode=", eSettingsType_Bool,
+                    &s->brief_table_state.tree_mode};
+  return result;
+}
+
+static Array<SettingsDecl>
+view_settings_system_cpu_chart_declarations(BumpArena &arena, ViewState *s) {
+  Array<SettingsDecl> result = Array<SettingsDecl>::create(arena, 1);
+  result.data[0] = {"Stacked=", eSettingsType_Bool,
+                    &s->system_cpu_chart_state.stacked};
+  return result;
+}
+
+static Array<SettingsDecl>
+view_settings_preferences_declarations(BumpArena &arena, ViewState *s) {
+  Array<SettingsDecl> result = Array<SettingsDecl>::create(arena, 11);
+
+  // clang-format off
+  PreferencesState &p = s->preferences_state;
+  result.data[0]  = {"CpuPerCore=",       eSettingsType_Bool, &p.cpu_per_core};
+  result.data[1]  = {"ShowMenuOnAlt=",    eSettingsType_Bool, &p.show_menu_on_alt};
+  result.data[2]  = {"Theme=",            eSettingsType_Int,  &p.theme};
+  result.data[3]  = {"TargetFPS=",        eSettingsType_Int,  &p.target_fps};
+  result.data[4]  = {"ZoomScalePct=",     eSettingsType_Int,  &p.zoom_scale_pct};
+  result.data[5]  = {"WindowOpacityPct=", eSettingsType_Int,  &p.window_opacity_pct};
+  result.data[6]  = {"UpdatePeriod=",     eSettingsType_Float,&p.update_period};
+  result.data[7]  = {"FontPath=",         eSettingsType_Path, &p.font_path};
+  result.data[8]  = {"MonoFontPath=",     eSettingsType_Path, &p.mono_font_path};
+  result.data[9]  = {"DumpDir=",          eSettingsType_Path, &p.dump_dir};
+  result.data[10] = {"RecordingsDir=",    eSettingsType_Path, &p.recordings_dir};
+  // clang-format on
+
+  return result;
+}
+
+static SettingsRootDecl *view_settings_root_declaration(BumpArena &arena,
+                                                        ViewState *s) {
+  SettingsRootDecl *result = arena.alloc<SettingsRootDecl>();
+  result->system_cpu_chart =
+      view_settings_system_cpu_chart_declarations(arena, s);
+  result->brief_table = view_settings_brief_table_declarations(arena, s);
+  result->preferences = view_settings_preferences_declarations(arena, s);
+  result->view_state = s;
+  return result;
+}
+
+static int str_check_prefix(const char *prefix, const char *value) {
+  const int len = strlen(prefix);
+  if (strncmp(value, prefix, len) == 0) {
+    return len;
+  }
+  return -1;
+}
+
 static void *view_settings_read_open(ImGuiContext *,
                                      ImGuiSettingsHandler *handler,
                                      const char *name) {
-  if (strcmp(name, "SystemCpuChart") == 0 || strcmp(name, "Preferences") == 0 ||
-      strcmp(name, "ProcessTable") == 0) {
-    return handler->UserData;
+  if (strcmp(name, "SystemCpuChart") == 0) {
+    return &((SettingsRootDecl *)handler->UserData)->system_cpu_chart;
+  }
+  if (strcmp(name, "ProcessTable") == 0) {
+    return &((SettingsRootDecl *)handler->UserData)->brief_table;
+  }
+  if (strcmp(name, "Preferences") == 0) {
+    return &((SettingsRootDecl *)handler->UserData)->preferences;
   }
   return nullptr;
 }
 
-static void set_path_setting(char *dst, const size_t size, const char *path) {
-  if (g_borrowed_config) return;
-  const size_t len = strlen(path);
-  if (len < size) memcpy(dst, path, len + 1);
-}
-
 static void view_settings_read_line(ImGuiContext *, ImGuiSettingsHandler *,
                                     void *entry, const char *line) {
-  ViewState *view_state = static_cast<ViewState *>(entry);
-  if (!view_state) return;
+  Array<SettingsDecl> *decls = static_cast<Array<SettingsDecl> *>(entry);
+  if (!decls) return;
 
   int val = 0;
-  float fval = 0.0f;
-  if (sscanf(line, "CpuPerCore=%d", &val) == 1) {
-    view_state->preferences_state.cpu_per_core = val != 0;
-  } else if (sscanf(line, "Stacked=%d", &val) == 1) {
-    view_state->system_cpu_chart_state.stacked = val != 0;
-  } else if (sscanf(line, "ShowMenuOnAlt=%d", &val) == 1) {
-    view_state->preferences_state.show_menu_on_alt = val != 0;
-  } else if (sscanf(line, "Theme=%d", &val) == 1) {
-    if (val >= 0 && val < static_cast<int>(Theme::COUNT)) {
-      view_state->preferences_state.theme = static_cast<Theme>(val);
+  float fval = 0;
+
+  for (SettingsDecl &decl : *decls) {
+    const int prefix_len = str_check_prefix(decl.prefix, line);
+    if (prefix_len == -1) continue;
+
+    line += prefix_len;
+    switch (decl.type) {
+    case eSettingsType_Bool:
+      if (sscanf(line, "%d", &val) == 1) {
+        *((bool *)decl.value) = val != 0;
+      }
+      break;
+    case eSettingsType_Int:
+      if (sscanf(line, "%d", &val) == 1) {
+        *((int *)decl.value) = val;
+      }
+      break;
+    case eSettingsType_Float:
+      if (sscanf(line, "%f", &fval) == 1 && std::isfinite(fval)) {
+        *((float *)decl.value) = fval;
+      }
+      break;
+    case eSettingsType_Path:
+      set_path_setting(line, (Path *)decl.value);
+      break;
     }
-  } else if (sscanf(line, "UpdatePeriod=%f", &fval) == 1) {
-    if (fval >= 0.0f && fval <= UPDATE_PERIOD_MAX_SEC) {
-      view_state->preferences_state.update_period = fval;
-    }
-  } else if (sscanf(line, "TargetFPS=%d", &val) == 1) {
-    view_state->preferences_state.target_fps =
-        std::clamp(val, TARGET_FPS_MIN, TARGET_FPS_MAX);
-  } else if (sscanf(line, "TreeMode=%d", &val) == 1) {
-    view_state->brief_table_state.tree_mode = val != 0;
-  } else if (sscanf(line, "ZoomScalePct=%d", &val) == 1) {
-    view_state->preferences_state.zoom_scale_pct =
-        std::clamp(val, ZOOM_MIN_PCT, ZOOM_MAX_PCT);
-  } else if (sscanf(line, "WindowOpacityPct=%d", &val) == 1) {
-    view_state->preferences_state.window_opacity_pct = std::clamp(val, 0, 100);
-  } else if (strncmp(line, "FontPath=", 9) == 0) {
-    set_path_setting(view_state->preferences_state.font_path,
-                     sizeof(view_state->preferences_state.font_path), line + 9);
-  } else if (strncmp(line, "MonoFontPath=", 13) == 0) {
-    set_path_setting(view_state->preferences_state.mono_font_path,
-                     sizeof(view_state->preferences_state.mono_font_path),
-                     line + 13);
-  } else if (strncmp(line, "DumpDir=", 8) == 0) {
-    set_path_setting(view_state->preferences_state.dump_dir,
-                     sizeof(view_state->preferences_state.dump_dir), line + 8);
-  } else if (strncmp(line, "RecordingsDir=", 14) == 0) {
-    set_path_setting(view_state->preferences_state.recordings_dir,
-                     sizeof(view_state->preferences_state.recordings_dir),
-                     line + 14);
+
+    return;
   }
+}
+
+static void view_settings_apply_all(ImGuiContext * /*ctx*/,
+                                    ImGuiSettingsHandler *handler) {
+  SettingsRootDecl *root = static_cast<SettingsRootDecl *>(handler->UserData);
+  if (!root) return;
+
+  ViewState &s = *root->view_state;
+  PreferencesState &p = s.preferences_state;
+
+  verify_in_range(eTheme_FIRST, eTheme_COUNT, &p.theme);
+  clamp(TARGET_FPS_MIN, TARGET_FPS_MAX, &p.target_fps);
+  clamp(ZOOM_MIN_PCT, ZOOM_MAX_PCT, &p.zoom_scale_pct);
+  clamp(0, 100, &p.window_opacity_pct);
+  clamp(0.0f, UPDATE_PERIOD_MAX_SEC, &p.update_period);
+
+  // Where we write follows our own $HOME, not the borrowed settings: a
+  // borrowed DumpDir would be picking a path for root.
+  if (p.dump_dir[0] == '\0') {
+    dump_writer_default_dir(&p.dump_dir);
+  }
+  if (p.recordings_dir[0] == '\0') {
+    recorder_default_dir(&p.recordings_dir);
+  }
+}
+
+static void view_settings_write_section(ImGuiTextBuffer *buf,
+                                        const char *root_name,
+                                        const char *section_name,
+                                        const Array<SettingsDecl> &decls) {
+  buf->appendf("[%s][%s]\n", root_name, section_name);
+  for (const SettingsDecl &decl : decls) {
+    buf->appendf("%s", decl.prefix);
+    switch (decl.type) {
+    case eSettingsType_Bool:
+      buf->appendf("%d", (int)*((bool *)decl.value));
+      break;
+    case eSettingsType_Int:
+      buf->appendf("%d", *((int *)decl.value));
+      break;
+    case eSettingsType_Float:
+      buf->appendf("%f", *((float *)decl.value));
+      break;
+    case eSettingsType_Path: {
+      Path *value = (Path *)decl.value;
+      if ((*value)[0] != '\0') {
+        buf->appendf("%s", *value);
+      }
+      break;
+    }
+    }
+    buf->append("\n");
+  }
+
+  buf->append("\n");
 }
 
 static void view_settings_write_all(ImGuiContext * /*ctx*/,
                                     ImGuiSettingsHandler *handler,
                                     ImGuiTextBuffer *buf) {
-  ViewState *view_state = static_cast<ViewState *>(handler->UserData);
-  if (!view_state) return;
+  SettingsRootDecl *root = static_cast<SettingsRootDecl *>(handler->UserData);
+  if (!root) return;
 
-  buf->appendf("[%s][SystemCpuChart]\n", handler->TypeName);
-  buf->appendf("Stacked=%d\n",
-               static_cast<int>(view_state->system_cpu_chart_state.stacked));
-  buf->append("\n");
-
-  buf->appendf("[%s][Preferences]\n", handler->TypeName);
-  buf->appendf("CpuPerCore=%d\n",
-               static_cast<int>(view_state->preferences_state.cpu_per_core));
-  buf->appendf(
-      "ShowMenuOnAlt=%d\n",
-      static_cast<int>(view_state->preferences_state.show_menu_on_alt));
-  buf->appendf("Theme=%d\n",
-               static_cast<int>(view_state->preferences_state.theme));
-  buf->appendf("UpdatePeriod=%.2f\n",
-               view_state->preferences_state.update_period);
-  buf->appendf("TargetFPS=%d\n", view_state->preferences_state.target_fps);
-  buf->appendf("ZoomScalePct=%d\n",
-               view_state->preferences_state.zoom_scale_pct);
-  buf->appendf("WindowOpacityPct=%d\n",
-               view_state->preferences_state.window_opacity_pct);
-  if (view_state->preferences_state.font_path[0] != '\0') {
-    buf->appendf("FontPath=%s\n", view_state->preferences_state.font_path);
-  }
-  if (view_state->preferences_state.mono_font_path[0] != '\0') {
-    buf->appendf("MonoFontPath=%s\n",
-                 view_state->preferences_state.mono_font_path);
-  }
-  if (view_state->preferences_state.dump_dir[0] != '\0') {
-    buf->appendf("DumpDir=%s\n", view_state->preferences_state.dump_dir);
-  }
-  if (view_state->preferences_state.recordings_dir[0] != '\0') {
-    buf->appendf("RecordingsDir=%s\n",
-                 view_state->preferences_state.recordings_dir);
-  }
-  buf->append("\n");
-
-  buf->appendf("[%s][ProcessTable]\n", handler->TypeName);
-  buf->appendf("TreeMode=%d\n",
-               static_cast<int>(view_state->brief_table_state.tree_mode));
-  buf->append("\n");
+  view_settings_write_section(buf, handler->TypeName, "SystemCpuChart",
+                              root->system_cpu_chart);
+  view_settings_write_section(buf, handler->TypeName, "ProcessTable",
+                              root->brief_table);
+  view_settings_write_section(buf, handler->TypeName, "Preferences",
+                              root->preferences);
 }
 
 static bool state_init(State &state) {
@@ -393,19 +492,24 @@ App *app_create(const AppParams &params) {
   // it would be better to allocate more (X + 256KB) for persistent storage
   // right away and don't think about it afterwards (to not get one more alloc).
   App *app = create_with_arena<App>();
+
   app->window = window;
   ViewState &view_state = app->view_state;
   view_state.persistent_arena = &app->arena;
   view_state.string_interner = InternTable::create(&app->arena);
 
+  SettingsRootDecl *settings_root_decl =
+      view_settings_root_declaration(app->arena, &view_state);
+
   // Register custom settings handler for view options
   ImGuiSettingsHandler handler = {};
   handler.TypeName = "ViewSettings";
   handler.TypeHash = ImHashStr(handler.TypeName);
+  handler.UserData = (void *)settings_root_decl;
   handler.ReadOpenFn = view_settings_read_open;
   handler.ReadLineFn = view_settings_read_line;
+  handler.ApplyAllFn = view_settings_apply_all;
   handler.WriteAllFn = view_settings_write_all;
-  handler.UserData = &app->view_state;
   ImGui::GetCurrentContext()->SettingsHandlers.push_back(handler);
 
   g_borrowed_config = params.is_config_borrowed;
@@ -419,17 +523,6 @@ App *app_create(const AppParams &params) {
   } else {
     load_borrowed_settings(params.config_path);
     io.IniFilename = nullptr;
-  }
-
-  // Where we write follows our own $HOME, not the borrowed settings: a
-  // borrowed DumpDir would be picking a path for root.
-  if (view_state.preferences_state.dump_dir[0] == '\0') {
-    dump_writer_default_dir(view_state.preferences_state.dump_dir,
-                            sizeof(view_state.preferences_state.dump_dir));
-  }
-  if (view_state.preferences_state.recordings_dir[0] == '\0') {
-    recorder_default_dir(view_state.preferences_state.recordings_dir,
-                         sizeof(view_state.preferences_state.recordings_dir));
   }
 
   style_control_init(view_state.preferences_state.theme, main_scale,
