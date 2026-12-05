@@ -458,6 +458,7 @@ App *app_create(const AppParams &params) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
   glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+  glfwWindowHintString(GLFW_WAYLAND_APP_ID, "prock");
 
   // Request an alpha-capable framebuffer so the window background can be made
   // translucent (Option B transparency) while text stays opaque.
