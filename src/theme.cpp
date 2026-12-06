@@ -27,33 +27,33 @@ constexpr ImVec4 kNordColormap[] = {kNord8,  kNord14, kNord13, kNord15, kNord11,
 static ThemeColors nord_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsDark;
-  result.plot_colors = Array<const ImVec4>::static_array(kNordColormap);
 
-  result.colors[eConfigurableColor_Background] = kNord0;
-  result.colors[eConfigurableColor_Border] = with_alpha(kNord3, 0.5f);
-  result.colors[eConfigurableColor_Panel] = kNord1;
-  result.colors[eConfigurableColor_PanelAccent] = kNord2;
-  result.colors[eConfigurableColor_PanelAccentStrong] = kNord3;
+  ColorsConfig &c = result.config;
 
-  result.colors[eConfigurableColor_Element] = kNord9;
-  result.colors[eConfigurableColor_ElementHovered] = kNord8;
-  result.colors[eConfigurableColor_ElementActive] = kNord10;
-  result.colors[eConfigurableColor_ElementBg] = with_alpha(kNord9, 0.40f);
-  result.colors[eConfigurableColor_ElementBgHovered] =
-      with_alpha(kNord8, 0.60f);
-  result.colors[eConfigurableColor_ElementBgActive] =
-      with_alpha(kNord10, 0.80f);
+  c.plot_colors = Array<const ImVec4>::static_array(kNordColormap);
 
-  result.colors[eConfigurableColor_Text] = kNord4;
+  c.colors[eConfigurableColor_Background] = kNord0;
+  c.colors[eConfigurableColor_Border] = with_alpha(kNord3, 0.5f);
+  c.colors[eConfigurableColor_Panel] = kNord1;
+  c.colors[eConfigurableColor_PanelAccent] = kNord2;
+  c.colors[eConfigurableColor_PanelAccentStrong] = kNord3;
+
+  c.colors[eConfigurableColor_Element] = kNord9;
+  c.colors[eConfigurableColor_ElementHovered] = kNord8;
+  c.colors[eConfigurableColor_ElementActive] = kNord10;
+  c.colors[eConfigurableColor_ElementBg] = with_alpha(kNord9, 0.40f);
+  c.colors[eConfigurableColor_ElementBgHovered] = with_alpha(kNord8, 0.60f);
+  c.colors[eConfigurableColor_ElementBgActive] = with_alpha(kNord10, 0.80f);
+
+  c.colors[eConfigurableColor_Text] = kNord4;
   // nord3 (the standard "comment" tone) is only ~1.7:1 on nord0 - too faint
   // for grayed rows and disabled text. Use a lighter Snow-Storm-ward gray.
-  result.colors[eConfigurableColor_TextMuted] =
-      ImVec4(0.55f, 0.60f, 0.68f, 1.00f);
+  c.colors[eConfigurableColor_TextMuted] = ImVec4(0.55f, 0.60f, 0.68f, 1.00f);
 
-  result.colors[eConfigurableColor_Ok] = kNord14;
-  result.colors[eConfigurableColor_Err] = kNord11;
-  result.colors[eConfigurableColor_Warn] = kNord13;
-  result.colors[eConfigurableColor_Info] = kNord8;
+  c.colors[eConfigurableColor_Ok] = kNord14;
+  c.colors[eConfigurableColor_Err] = kNord11;
+  c.colors[eConfigurableColor_Warn] = kNord13;
+  c.colors[eConfigurableColor_Info] = kNord8;
 
   static_assert(eConfigurableColor_COUNT == eConfigurableColor_Info + 1);
 
@@ -91,31 +91,33 @@ constexpr ImVec4 kOneNordColormap[] = {
 static ThemeColors onenord_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsDark;
-  result.plot_colors = Array<const ImVec4>::static_array(kOneNordColormap);
 
-  result.colors[eConfigurableColor_Background] = kOneNord0;
-  result.colors[eConfigurableColor_Border] = kOneNord3;
-  result.colors[eConfigurableColor_Panel] = kOneNord1;
-  result.colors[eConfigurableColor_PanelAccent] = kOneNord3;
-  result.colors[eConfigurableColor_PanelAccentStrong] = kOneNord4;
+  ColorsConfig &c = result.config;
 
-  result.colors[eConfigurableColor_Element] = kOneNordBlue2;
-  result.colors[eConfigurableColor_ElementHovered] = kOneNordBlue;
-  result.colors[eConfigurableColor_ElementActive] = kOneNordCyan;
-  result.colors[eConfigurableColor_ElementBg] =
-      with_alpha(kOneNordBlue2, 0.40f);
-  result.colors[eConfigurableColor_ElementBgHovered] =
+  c.plot_colors = Array<const ImVec4>::static_array(kOneNordColormap);
+
+  c.colors[eConfigurableColor_Background] = kOneNord0;
+  c.colors[eConfigurableColor_Border] = kOneNord3;
+  c.colors[eConfigurableColor_Panel] = kOneNord1;
+  c.colors[eConfigurableColor_PanelAccent] = kOneNord3;
+  c.colors[eConfigurableColor_PanelAccentStrong] = kOneNord4;
+
+  c.colors[eConfigurableColor_Element] = kOneNordBlue2;
+  c.colors[eConfigurableColor_ElementHovered] = kOneNordBlue;
+  c.colors[eConfigurableColor_ElementActive] = kOneNordCyan;
+  c.colors[eConfigurableColor_ElementBg] = with_alpha(kOneNordBlue2, 0.40f);
+  c.colors[eConfigurableColor_ElementBgHovered] =
       with_alpha(kOneNordBlue, 0.60f);
-  result.colors[eConfigurableColor_ElementBgActive] =
+  c.colors[eConfigurableColor_ElementBgActive] =
       with_alpha(kOneNordCyan, 0.80f);
 
-  result.colors[eConfigurableColor_Text] = kOneNordFg;
-  result.colors[eConfigurableColor_TextMuted] = kOneNordFg2;
+  c.colors[eConfigurableColor_Text] = kOneNordFg;
+  c.colors[eConfigurableColor_TextMuted] = kOneNordFg2;
 
-  result.colors[eConfigurableColor_Ok] = kOneNordGreen;
-  result.colors[eConfigurableColor_Err] = kOneNordRed;
-  result.colors[eConfigurableColor_Warn] = kOneNordYellow;
-  result.colors[eConfigurableColor_Info] = kOneNordBlue;
+  c.colors[eConfigurableColor_Ok] = kOneNordGreen;
+  c.colors[eConfigurableColor_Err] = kOneNordRed;
+  c.colors[eConfigurableColor_Warn] = kOneNordYellow;
+  c.colors[eConfigurableColor_Info] = kOneNordBlue;
 
   static_assert(eConfigurableColor_COUNT == eConfigurableColor_Info + 1);
 
@@ -146,30 +148,33 @@ constexpr ImVec4 kEverDarkColormap[] = {
 static ThemeColors everforest_dark_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsDark;
-  result.plot_colors = Array<const ImVec4>::static_array(kEverDarkColormap);
 
-  result.colors[eConfigurableColor_Background] = kEverDarkBg0;
-  result.colors[eConfigurableColor_Border] = kEverDarkBg3;
-  result.colors[eConfigurableColor_Panel] = kEverDarkBg1;
-  result.colors[eConfigurableColor_PanelAccent] = kEverDarkBg2;
-  result.colors[eConfigurableColor_PanelAccentStrong] = kEverDarkBg3;
+  ColorsConfig &c = result.config;
 
-  result.colors[eConfigurableColor_Element] = kEverDarkGreen;
-  result.colors[eConfigurableColor_ElementHovered] = kEverDarkGreen;
-  result.colors[eConfigurableColor_ElementActive] = kEverDarkAqua;
-  result.colors[eConfigurableColor_ElementBg] = kEverDarkBgGreen;
-  result.colors[eConfigurableColor_ElementBgHovered] =
+  c.plot_colors = Array<const ImVec4>::static_array(kEverDarkColormap);
+
+  c.colors[eConfigurableColor_Background] = kEverDarkBg0;
+  c.colors[eConfigurableColor_Border] = kEverDarkBg3;
+  c.colors[eConfigurableColor_Panel] = kEverDarkBg1;
+  c.colors[eConfigurableColor_PanelAccent] = kEverDarkBg2;
+  c.colors[eConfigurableColor_PanelAccentStrong] = kEverDarkBg3;
+
+  c.colors[eConfigurableColor_Element] = kEverDarkGreen;
+  c.colors[eConfigurableColor_ElementHovered] = kEverDarkGreen;
+  c.colors[eConfigurableColor_ElementActive] = kEverDarkAqua;
+  c.colors[eConfigurableColor_ElementBg] = kEverDarkBgGreen;
+  c.colors[eConfigurableColor_ElementBgHovered] =
       with_alpha(kEverDarkGreen, 0.30f);
-  result.colors[eConfigurableColor_ElementBgActive] =
+  c.colors[eConfigurableColor_ElementBgActive] =
       with_alpha(kEverDarkAqua, 0.40f);
 
-  result.colors[eConfigurableColor_Text] = kEverDarkFg;
-  result.colors[eConfigurableColor_TextMuted] = kEverDarkGrey;
+  c.colors[eConfigurableColor_Text] = kEverDarkFg;
+  c.colors[eConfigurableColor_TextMuted] = kEverDarkGrey;
 
-  result.colors[eConfigurableColor_Ok] = kEverDarkGreen;
-  result.colors[eConfigurableColor_Err] = kEverDarkRed;
-  result.colors[eConfigurableColor_Warn] = kEverDarkYellow;
-  result.colors[eConfigurableColor_Info] = kEverDarkBlue;
+  c.colors[eConfigurableColor_Ok] = kEverDarkGreen;
+  c.colors[eConfigurableColor_Err] = kEverDarkRed;
+  c.colors[eConfigurableColor_Warn] = kEverDarkYellow;
+  c.colors[eConfigurableColor_Info] = kEverDarkBlue;
 
   static_assert(eConfigurableColor_COUNT == eConfigurableColor_Info + 1);
 
@@ -178,14 +183,14 @@ static ThemeColors everforest_dark_colors() {
 
 ///////////////////////// DEFAULT THEMES /////////////////////////////
 
-static void app_colors_dark(ThemeColors &config) {
+static void app_colors_dark(ColorsConfig &config) {
   config.colors[eConfigurableColor_Ok] = ImVec4(0.24f, 0.75f, 0.24f, 1.0f);
   config.colors[eConfigurableColor_Err] = ImVec4(0.80f, 0.27f, 0.27f, 1.0f);
   config.colors[eConfigurableColor_Warn] = ImVec4(1.00f, 0.75f, 0.24f, 1.00f);
   config.colors[eConfigurableColor_Info] = ImVec4(0.40f, 0.66f, 0.96f, 1.00f);
 }
 
-static void app_colors_light(ThemeColors &config) {
+static void app_colors_light(ColorsConfig &config) {
   config.colors[eConfigurableColor_Ok] = ImVec4(0.16f, 0.63f, 0.16f, 1.0f);
   config.colors[eConfigurableColor_Err] = ImVec4(0.78f, 0.22f, 0.22f, 1.0f);
   config.colors[eConfigurableColor_Warn] = ImVec4(0.67f, 0.35f, 0.00f, 1.00f);
@@ -195,21 +200,21 @@ static void app_colors_light(ThemeColors &config) {
 static ThemeColors dark_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsDark;
-  app_colors_dark(result);
+  app_colors_dark(result.config);
   return result;
 }
 
 static ThemeColors light_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsLight;
-  app_colors_light(result);
+  app_colors_light(result.config);
   return result;
 }
 
 static ThemeColors classic_colors() {
   ThemeColors result = {};
   result.set_base_style = &ImGui::StyleColorsClassic;
-  app_colors_dark(result);
+  app_colors_dark(result.config);
   return result;
 }
 

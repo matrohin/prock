@@ -91,9 +91,13 @@ enum ConfigurableColor {
 
 using SetBaseStyleFn = void (*)(ImGuiStyle *);
 
-struct ThemeColors {
+struct ColorsConfig {
   ImVec4 colors[eConfigurableColor_COUNT];
   Array<const ImVec4> plot_colors;
+};
+
+struct ThemeColors {
+  ColorsConfig config;
   SetBaseStyleFn set_base_style;
 };
 

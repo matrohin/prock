@@ -121,7 +121,7 @@ static bool is_color_set(const ImVec4 &c) {
   return c.x != 0.0f || c.y != 0.0f || c.z != 0.0f || c.w != 0.0f;
 }
 
-static void update_color(ImVec4 *colors, const ThemeColors &config, int to,
+static void update_color(ImVec4 *colors, const ColorsConfig &config, int to,
                          ConfigurableColor from, float alpha = 1.0f) {
   const ImVec4 &cfrom = config.colors[from];
   if (!is_color_set(cfrom)) return;
@@ -129,11 +129,7 @@ static void update_color(ImVec4 *colors, const ThemeColors &config, int to,
   colors[to] = with_alpha(cfrom, alpha);
 }
 
-static void apply_colors(const ThemeColors &config, ImGuiStyle *dst) {
-  if (config.set_base_style) {
-    (*config.set_base_style)(dst);
-  }
-
+static void apply_colors(const ColorsConfig &config, ImGuiStyle *dst) {
   ImGuiStyle *style = dst ? dst : &ImGui::GetStyle();
   ImVec4 *colors = style->Colors;
 
@@ -269,9 +265,13 @@ void style_control_select_theme(const Theme theme) {
 
   const ThemeColors colors = theme_get_spec(theme);
   const ImPlotColormap colormap =
-      register_colormap_if_missing(theme, colors.plot_colors);
+      register_colormap_if_missing(theme, colors.config.plot_colors);
 
-  apply_colors(colors, &g_base_style);
+  if (colors.set_base_style) {
+    (*colors.set_base_style)(&g_base_style);
+  }
+
+  apply_colors(colors.config, &g_base_style);
   apply_geometry(g_base_style);
   apply_chart_colormap(colormap);
 
