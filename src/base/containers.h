@@ -51,6 +51,10 @@ template <class T> struct Array {
     size = from_size;
   }
 
+  template <size_t N> static Array<T> static_array(T (&from)[N]) {
+    return Array<T>{from, N};
+  }
+
   size_t byte_size() const { return size * sizeof(T); }
 
   T *begin() const { return data; }

@@ -66,7 +66,7 @@ There are two ways to try it:
 - Menu bar, optionally shown only on Alt
 
 ### Appearance & Preferences
-- Themes: Dark, Light, Classic, Enemymouse, Nord, OneNord, Everforest Dark, Everforest Light
+- Themes: Dark, Light, Classic, Nord, OneNord, Everforest Dark
 - Custom TTF font
 - Adjustable window opacity, UI scale, target FPS, and update interval
 

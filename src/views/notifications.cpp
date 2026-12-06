@@ -1,6 +1,6 @@
 #include "views/notifications.h"
 
-#include "themes.h"
+#include "style_control.h"
 #include "views/common.h"
 #include "views/view_state.h"
 

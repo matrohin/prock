@@ -45,6 +45,7 @@
 #include "state/serialize.cpp"
 #include "state/state.cpp"
 #include "style_control.cpp"
+#include "theme.cpp"
 #include "tracy/Tracy.hpp"
 #include "views/brief_table.cpp"
 #include "views/brief_table_logic.cpp"
@@ -210,6 +211,7 @@ enum SettingsType {
   eSettingsType_Int,
   eSettingsType_Float,
   eSettingsType_Path,
+  eSettingsType_Theme,
 };
 
 struct SettingsDecl {
@@ -257,7 +259,7 @@ view_settings_preferences_declarations(BumpArena &arena, ViewState *s) {
   PreferencesState &p = s->preferences_state;
   result.data[0]  = {"CpuPerCore=",       eSettingsType_Bool, &p.cpu_per_core};
   result.data[1]  = {"ShowMenuOnAlt=",    eSettingsType_Bool, &p.show_menu_on_alt};
-  result.data[2]  = {"Theme=",            eSettingsType_Int,  &p.theme};
+  result.data[2]  = {"Theme=",            eSettingsType_Theme,&p.theme};
   result.data[3]  = {"TargetFPS=",        eSettingsType_Int,  &p.target_fps};
   result.data[4]  = {"ZoomScalePct=",     eSettingsType_Int,  &p.zoom_scale_pct};
   result.data[5]  = {"WindowOpacityPct=", eSettingsType_Int,  &p.window_opacity_pct};
@@ -337,6 +339,21 @@ static void view_settings_read_line(ImGuiContext *, ImGuiSettingsHandler *,
     case eSettingsType_Path:
       set_path_setting(line, (Path *)decl.value);
       break;
+    case eSettingsType_Theme: {
+      // BACKCOMPAT: migration of Enemymouse removal, 2026-12-06, remove later
+      int &out = *((int *)decl.value);
+      if (sscanf(line, "%d", &val) == 1) {
+        if (val < 3)
+          out = val;
+        else if (val == 3)
+          out = 0;
+        else
+          out = val - 1;
+      } else {
+        out = theme_from_codename(line);
+      }
+      break;
+    }
     }
 
     return;
@@ -389,6 +406,11 @@ static void view_settings_write_section(ImGuiTextBuffer *buf,
       if ((*value)[0] != '\0') {
         buf->appendf("%s", *value);
       }
+      break;
+    }
+    case eSettingsType_Theme: {
+      Theme *value = (Theme *)decl.value;
+      buf->appendf("%s", theme_codename(*value));
       break;
     }
     }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "themes.h"
+#include "theme.h"
 
 #include <chrono>
 
@@ -20,3 +20,18 @@ ImFont *style_control_mono_font();
 
 void style_control_set_target_fps(int fps);
 std::chrono::microseconds style_control_target_framerate();
+
+enum AppColor : uint8_t {
+  eAppColor_NewProcessRow,  // new-process row highlight (table bg overlay)
+  eAppColor_DeadProcessRow, // dead-process row highlight (table bg overlay)
+  eAppColor_ErrorText,      // error severity (notifications)
+  eAppColor_WarningText,    // caution text (e.g. "requires root") + warnings
+  eAppColor_InfoText,       // info severity (notifications)
+  eAppColor_COUNT,
+};
+
+// App-specific colors, parallel to ImGuiStyle::Colors.
+inline ImVec4 g_app_colors[eAppColor_COUNT];
+inline ImU32 app_color_u32(const AppColor idx) {
+  return ImGui::ColorConvertFloat4ToU32(g_app_colors[idx]);
+}

@@ -178,11 +178,11 @@ static void draw_preferences_modal(PreferencesState &prefs) {
 
     setting_label("Theme");
     ImGui::SetNextItemWidth(UI_ELEMENT_WIDTH * scale);
-    if (ImGui::BeginCombo("##Theme", theme_name(prefs.theme))) {
+    if (ImGui::BeginCombo("##Theme", theme_ui_name(prefs.theme))) {
       for (int i = 0; i < static_cast<int>(eTheme_COUNT); i++) {
         const Theme t = static_cast<Theme>(i);
         const bool is_selected = prefs.theme == t;
-        if (ImGui::Selectable(theme_name(t), is_selected)) {
+        if (ImGui::Selectable(theme_ui_name(t), is_selected)) {
           prefs.theme = t;
           changed_style = true;
         }

@@ -11,7 +11,7 @@
 #include "imgui.h"
 #include "implot.h"
 #include "misc/freetype/imgui_freetype.h"
-#include "themes.h"
+#include "theme.h"
 #include "views/icons.h"
 
 #include <algorithm>
@@ -30,27 +30,17 @@ static void apply_window_opacity(ImGuiStyle &style, const float opacity) {
     return;
   }
   static constexpr ImGuiCol tint_colors[] = {
-      ImGuiCol_ChildBg,
-      ImGuiCol_MenuBarBg,
-      ImGuiCol_PopupBg,
-      ImGuiCol_TitleBg,
-      ImGuiCol_TitleBgActive,
-      ImGuiCol_TitleBgCollapsed,
-      ImGuiCol_ScrollbarBg,
-      ImGuiCol_TableHeaderBg,
-      ImGuiCol_TableRowBg,
-      ImGuiCol_TableRowBgAlt,
-      ImGuiCol_Tab,
-      ImGuiCol_TabHovered,
-      ImGuiCol_TabSelected,
-      ImGuiCol_TabDimmed,
-      ImGuiCol_TabDimmedSelected,
-      ImGuiCol_FrameBg,
-      ImGuiCol_FrameBgHovered,
-      ImGuiCol_FrameBgActive,
-      ImGuiCol_Button,
-      ImGuiCol_ButtonHovered,
-      ImGuiCol_ButtonActive,
+      ImGuiCol_ChildBg,          ImGuiCol_DockingEmptyBg,
+      ImGuiCol_MenuBarBg,        ImGuiCol_PopupBg,
+      ImGuiCol_TitleBg,          ImGuiCol_TitleBgActive,
+      ImGuiCol_TitleBgCollapsed, ImGuiCol_ScrollbarBg,
+      ImGuiCol_TableHeaderBg,    ImGuiCol_TableRowBg,
+      ImGuiCol_TableRowBgAlt,    ImGuiCol_Tab,
+      ImGuiCol_TabHovered,       ImGuiCol_TabSelected,
+      ImGuiCol_TabDimmed,        ImGuiCol_TabDimmedSelected,
+      ImGuiCol_FrameBg,          ImGuiCol_FrameBgHovered,
+      ImGuiCol_FrameBgActive,    ImGuiCol_Button,
+      ImGuiCol_ButtonHovered,    ImGuiCol_ButtonActive,
   };
   style.Colors[ImGuiCol_WindowBg].w = opacity;
   for (const ImGuiCol col : tint_colors) {
@@ -106,51 +96,184 @@ void style_control_rebuild(const int zoom_pct, const int opacity_pct) {
   g_applied_opacity = opacity_pct;
 }
 
-// Chart colormap registry indices. The palette data lives in themes.h, but
-// registering it returns an ImPlot index and needs the live ImPlot context
-// (created by main() at runtime), so these are filled in by
-// register_chart_colormaps(), not eagerly.
-static ImPlotColormap g_nord_colormap;
-static ImPlotColormap g_onenord_colormap;
-static ImPlotColormap g_everforest_dark_colormap;
-static ImPlotColormap g_everforest_light_colormap;
-
-static void register_chart_colormaps() {
-  g_nord_colormap =
-      ImPlot::AddColormap("Nord", kNordColormap, IM_ARRAYSIZE(kNordColormap));
-  g_onenord_colormap = ImPlot::AddColormap("OneNord", kOneNordColormap,
-                                           IM_ARRAYSIZE(kOneNordColormap));
-  g_everforest_dark_colormap =
-      ImPlot::AddColormap("EverforestDark", kEverforestDarkColormap,
-                          IM_ARRAYSIZE(kEverforestDarkColormap));
-  g_everforest_light_colormap =
-      ImPlot::AddColormap("EverforestLight", kEverforestLightColormap,
-                          IM_ARRAYSIZE(kEverforestLightColormap));
-}
-
-static void apply_chart_colormap(const Theme theme) {
-  ImPlotColormap cmap = ImPlotColormap_Deep;
-  if (theme == eTheme_Nord)
-    cmap = g_nord_colormap;
-  else if (theme == eTheme_Onenord)
-    cmap = g_onenord_colormap;
-  else if (theme == eTheme_EverforestDark)
-    cmap = g_everforest_dark_colormap;
-  else if (theme == eTheme_EverforestLight)
-    cmap = g_everforest_light_colormap;
-
+static void apply_chart_colormap(const ImPlotColormap cmap) {
   ImPlot::GetStyle().Colormap = cmap;
   // Series colors are cached per item on first draw; drop the cache so any open
   // plots re-pick from the new colormap after a live theme switch.
   ImPlot::BustColorCache();
 }
 
+static void apply_geometry(ImGuiStyle &style) {
+  constexpr float kRounding = 2.0f;
+  style.WindowRounding = kRounding;
+  style.ChildRounding = kRounding;
+  style.FrameRounding = kRounding;
+  style.PopupRounding = kRounding;
+  style.GrabRounding = kRounding;
+  style.TabRounding = kRounding;
+  style.ScrollbarRounding = kRounding;
+
+  // Slimmer scrollbars (default is 14)
+  style.ScrollbarSize = 11.0f;
+}
+
+static bool is_color_set(const ImVec4 &c) {
+  return c.x != 0.0f || c.y != 0.0f || c.z != 0.0f || c.w != 0.0f;
+}
+
+static void update_color(ImVec4 *colors, const ThemeColors &config, int to,
+                         ConfigurableColor from, float alpha = 1.0f) {
+  const ImVec4 &cfrom = config.colors[from];
+  if (!is_color_set(cfrom)) return;
+
+  colors[to] = with_alpha(cfrom, alpha);
+}
+
+static void apply_colors(const ThemeColors &config, ImGuiStyle *dst) {
+  if (config.set_base_style) {
+    (*config.set_base_style)(dst);
+  }
+
+  ImGuiStyle *style = dst ? dst : &ImGui::GetStyle();
+  ImVec4 *colors = style->Colors;
+
+  // clang-format off
+  update_color(colors, config, ImGuiCol_Text, eConfigurableColor_Text);
+  update_color(colors, config, ImGuiCol_TextDisabled, eConfigurableColor_TextMuted);
+  update_color(colors, config, ImGuiCol_InputTextCursor, eConfigurableColor_Text);
+  update_color(colors, config, ImGuiCol_TextSelectedBg, eConfigurableColor_ElementBg);
+
+  update_color(colors, config, ImGuiCol_WindowBg, eConfigurableColor_Background);
+  update_color(colors, config, ImGuiCol_ChildBg, eConfigurableColor_Background, 0.00f);
+  update_color(colors, config, ImGuiCol_PopupBg, eConfigurableColor_Panel);
+
+  update_color(colors, config, ImGuiCol_Border, eConfigurableColor_Border);
+  colors[ImGuiCol_BorderShadow]         = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+
+  update_color(colors, config, ImGuiCol_FrameBg, eConfigurableColor_PanelAccent);
+  update_color(colors, config, ImGuiCol_FrameBgHovered, eConfigurableColor_PanelAccentStrong);
+  update_color(colors, config, ImGuiCol_FrameBgActive, eConfigurableColor_PanelAccentStrong, 0.7f);
+
+  update_color(colors, config, ImGuiCol_TitleBg, eConfigurableColor_Background);
+  update_color(colors, config, ImGuiCol_TitleBgActive, eConfigurableColor_Panel);
+  update_color(colors, config, ImGuiCol_TitleBgCollapsed, eConfigurableColor_Background, 0.75f);
+
+  update_color(colors, config, ImGuiCol_MenuBarBg, eConfigurableColor_Panel);
+
+  update_color(colors, config, ImGuiCol_ScrollbarBg, eConfigurableColor_Background);
+  update_color(colors, config, ImGuiCol_ScrollbarGrab, eConfigurableColor_PanelAccentStrong);
+  update_color(colors, config, ImGuiCol_ScrollbarGrabHovered, eConfigurableColor_ElementHovered, 0.60f);
+  update_color(colors, config, ImGuiCol_ScrollbarGrabActive, eConfigurableColor_ElementActive);
+
+  update_color(colors, config, ImGuiCol_CheckMark, eConfigurableColor_Element);
+  update_color(colors, config, ImGuiCol_CheckboxSelectedBg, eConfigurableColor_PanelAccentStrong);
+  update_color(colors, config, ImGuiCol_SliderGrab, eConfigurableColor_Element);
+  update_color(colors, config, ImGuiCol_SliderGrabActive, eConfigurableColor_ElementActive);
+
+  update_color(colors, config, ImGuiCol_Button, eConfigurableColor_ElementBg);
+  update_color(colors, config, ImGuiCol_ButtonHovered, eConfigurableColor_ElementBgHovered);
+  update_color(colors, config, ImGuiCol_ButtonActive, eConfigurableColor_ElementBgActive);
+
+  update_color(colors, config, ImGuiCol_Header, eConfigurableColor_ElementBg);
+  update_color(colors, config, ImGuiCol_HeaderHovered, eConfigurableColor_ElementBgHovered);
+  update_color(colors, config, ImGuiCol_HeaderActive, eConfigurableColor_ElementBgActive);
+
+  update_color(colors, config, ImGuiCol_Separator, eConfigurableColor_Border);
+  update_color(colors, config, ImGuiCol_SeparatorHovered, eConfigurableColor_ElementHovered, 0.60f);
+  update_color(colors, config, ImGuiCol_SeparatorActive, eConfigurableColor_ElementActive);
+
+  update_color(colors, config, ImGuiCol_ResizeGrip, eConfigurableColor_Element, 0.40f);
+  update_color(colors, config, ImGuiCol_ResizeGripHovered, eConfigurableColor_ElementHovered, 0.55f);
+  update_color(colors, config, ImGuiCol_ResizeGripActive, eConfigurableColor_ElementActive);
+
+
+  update_color(colors, config, ImGuiCol_Tab, eConfigurableColor_PanelAccentStrong, 0.90f);
+  update_color(colors, config, ImGuiCol_TabHovered, eConfigurableColor_ElementHovered, 0.50f);
+  update_color(colors, config, ImGuiCol_TabSelected, eConfigurableColor_ElementBgActive);
+  update_color(colors, config, ImGuiCol_TabSelectedOverline, eConfigurableColor_ElementHovered);
+  update_color(colors, config, ImGuiCol_TabDimmed, eConfigurableColor_PanelAccent);
+  update_color(colors, config, ImGuiCol_TabDimmedSelected, eConfigurableColor_PanelAccentStrong);
+  update_color(colors, config, ImGuiCol_TabDimmedSelectedOverline, eConfigurableColor_Element, 0.0f);
+
+  update_color(colors, config, ImGuiCol_DockingPreview, eConfigurableColor_ElementActive, 0.70f);
+  update_color(colors, config, ImGuiCol_DockingEmptyBg, eConfigurableColor_Background);
+
+  update_color(colors, config, ImGuiCol_TableHeaderBg, eConfigurableColor_Panel);
+  update_color(colors, config, ImGuiCol_TableBorderStrong, eConfigurableColor_Border);
+  update_color(colors, config, ImGuiCol_TableBorderLight, eConfigurableColor_Border);
+  colors[ImGuiCol_TableRowBg]           = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+  update_color(colors, config, ImGuiCol_TableRowBgAlt, eConfigurableColor_Panel, 0.3f);
+
+  update_color(colors, config, ImGuiCol_DragDropTarget, eConfigurableColor_ElementActive);
+  update_color(colors, config, ImGuiCol_DragDropTargetBg, eConfigurableColor_Element, 0.15f);
+
+  update_color(colors, config, ImGuiCol_NavCursor, eConfigurableColor_ElementActive);
+  update_color(colors, config, ImGuiCol_NavWindowingHighlight, eConfigurableColor_Text, 0.70f);
+  // Black dims in both dark and light palettes; a theme color would lighten
+  // one. Stock ImGui themes (no palette) keep their own dims.
+  if (is_color_set(config.colors[eConfigurableColor_Background])) {
+    colors[ImGuiCol_NavWindowingDimBg]  = ImVec4(0.00f, 0.00f, 0.00f, 0.25f);
+    colors[ImGuiCol_ModalWindowDimBg]   = ImVec4(0.00f, 0.00f, 0.00f, 0.30f);
+  }
+  update_color(colors, config, ImGuiCol_UnsavedMarker, eConfigurableColor_Element);
+  update_color(colors, config, ImGuiCol_TextLink, eConfigurableColor_Info);
+
+  /*
+   * NOT DEFINED:
+   * We're not using the ImGui plot functionality:
+   *  ImGuiCol_PlotLines,
+   *  ImGuiCol_PlotLinesHovered,
+   *  ImGuiCol_PlotHistogram,
+   *  ImGuiCol_PlotHistogramHovered,
+   *
+   * We're not using these flags:
+   *  ImGuiCol_TreeLines
+  */
+
+  static_assert(ImGuiCol_COUNT == ImGuiCol_ModalWindowDimBg + 1, "Update the colors mapping!");
+
+
+  update_color(g_app_colors, config, eAppColor_NewProcessRow, eConfigurableColor_Ok, 0.3f);
+  update_color(g_app_colors, config, eAppColor_DeadProcessRow, eConfigurableColor_Err, 0.3f);
+  update_color(g_app_colors, config, eAppColor_ErrorText, eConfigurableColor_Err);
+  update_color(g_app_colors, config, eAppColor_WarningText, eConfigurableColor_Warn);
+  update_color(g_app_colors, config, eAppColor_InfoText, eConfigurableColor_Info);
+
+  static_assert(eAppColor_COUNT == eAppColor_InfoText + 1, "Update the colors mapping!");
+
+  // clang-format on
+}
+
+constexpr int kFirstCustomColormapTheme = eTheme_Nord;
+static ImPlotColormap
+    g_registered_colormaps[eTheme_COUNT - kFirstCustomColormapTheme + 2];
+
+static ImPlotColormap
+register_colormap_if_missing(const Theme theme,
+                             const Array<const ImVec4> &plot_colors) {
+  if (theme < kFirstCustomColormapTheme) return ImPlotColormap_Deep;
+
+  ImPlotColormap &result =
+      g_registered_colormaps[theme - kFirstCustomColormapTheme];
+
+  if (result) return result;
+
+  result = ImPlot::AddColormap(theme_codename(theme), plot_colors.data,
+                               plot_colors.size);
+
+  return result;
+}
+
 void style_control_select_theme(const Theme theme) {
   if (theme == g_applied_theme) return;
 
-  apply_theme(theme, &g_base_style);
+  const ThemeColors colors = theme_get_spec(theme);
+  const ImPlotColormap colormap =
+      register_colormap_if_missing(theme, colors.plot_colors);
+
+  apply_colors(colors, &g_base_style);
   apply_geometry(g_base_style);
-  apply_chart_colormap(theme);
+  apply_chart_colormap(colormap);
 
   g_applied_theme = theme;
   // The live style is only refreshed from g_base_style by
@@ -162,7 +285,6 @@ void style_control_select_theme(const Theme theme) {
 
 void style_control_init(const Theme theme, const float monitor_scale,
                         const int target_fps) {
-  register_chart_colormaps();
   style_control_select_theme(theme);
   style_control_set_target_fps(target_fps);
   g_base_style.AntiAliasedLines = true;

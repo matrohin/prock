@@ -18,8 +18,8 @@
 #include "base/containers.h"
 #include "paths.h"
 #include "state/state.h"
+#include "style_control.h"
 #include "sync.h"
-#include "themes.h"
 
 #include "imgui_internal.h"
 #include "table_item.h"

@@ -3,7 +3,7 @@
 #include "base/containers.h"
 #include "paths.h"
 #include "readers/font_list_reader.h"
-#include "themes.h"
+#include "theme.h"
 
 struct PreferencesState {
   float update_period = 0.5f; // seconds, 0 = paused
