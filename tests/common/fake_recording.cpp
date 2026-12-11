@@ -125,7 +125,8 @@ void FakeRecording::record(const int64_t record_at_ns) {
   UpdateSnapshot snapshot = {};
   snapshot.stats = processes.to_array();
   snapshot.cpu_stats = cpu_stats;
-  snapshot.mem_info = {16u * 1024 * 1024, 8u * 1024 * 1024};
+  snapshot.mem_info = {16u * 1024 * 1024, 8u * 1024 * 1024, 4u * 1024 * 1024,
+                       3u * 1024 * 1024,  2u * 1024 * 1024, 1u * 1024 * 1024};
   snapshot.disk_io_stats = {elapsed_ticks * 32, elapsed_ticks * 16};
   snapshot.net_io_stats = {elapsed_ticks * 4096, elapsed_ticks * 2048};
   snapshot.uptime_ticks = uptime_ticks;

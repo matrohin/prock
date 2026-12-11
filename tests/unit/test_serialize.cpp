@@ -116,7 +116,8 @@ UpdateSnapshot make_snapshot(uint64_t seed) {
   snap.cpu_stats.data[1] = {seed + 5, seed + 6, seed + 7, seed + 8};
   snap.cpu_stats.data[2] = {seed + 9, seed + 10, seed + 11, seed + 12};
 
-  snap.mem_info = {seed + 16000000u, seed + 8000000u};
+  snap.mem_info = {seed + 16000000u, seed + 8000000u, seed + 1,
+                   seed + 2,         seed + 3,        seed + 4};
   snap.disk_io_stats = {seed + 111u, seed + 222u};
   snap.net_io_stats = {seed + 333u, seed + 444u};
   snap.uptime_ticks = seed + 555u;
@@ -214,7 +215,7 @@ TEST_CASE("serialize raw stats round-trip") {
   }
 
   SUBCASE("MemInfo") {
-    MemInfo in = {16000000, 8000000};
+    MemInfo in = {16000000, 8000000, 1, 2, 3, 4};
     auto w = fix.writer();
     serialize(&w, &in);
     MemInfo out = {};
@@ -223,6 +224,10 @@ TEST_CASE("serialize raw stats round-trip") {
     CHECK_FALSE(r.failed);
     CHECK(out.mem_total == 16000000);
     CHECK(out.mem_available == 8000000);
+    CHECK(out.cached == 1);
+    CHECK(out.buffers == 2);
+    CHECK(out.sreclaimable == 3);
+    CHECK(out.shared == 4);
   }
 
   SUBCASE("DiskIoStat") {

@@ -12,7 +12,8 @@
 enum SerVer : uint32_t {
   eSerVer_Init = 0,
   eSerVer_Uptime = 1,
-  eSerVer_Latest = eSerVer_Uptime,
+  eSerVer_MemDetails = 2,
+  eSerVer_Latest = eSerVer_MemDetails,
 };
 
 enum SerRecordType : uint32_t {

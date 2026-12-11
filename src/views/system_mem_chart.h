@@ -8,6 +8,8 @@ struct SystemMemChartState {
   ChartData<double> times;
   ChartData<double> used;
   ChartData<double> available;
+  ChartData<double> cache;
+  ChartData<double> shared;
   ChartData<TopProcess> top_processes;
   int y_axis_fitted;
 };

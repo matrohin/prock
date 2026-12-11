@@ -126,6 +126,10 @@ void serialize(SerializeControl *control, CpuCoreStat *datum) {
 void serialize(SerializeControl *control, MemInfo *datum) {
   ADD_FIELD(eSerVer_Init, mem_total);
   ADD_FIELD(eSerVer_Init, mem_available);
+  ADD_FIELD(eSerVer_MemDetails, cached);
+  ADD_FIELD(eSerVer_MemDetails, buffers);
+  ADD_FIELD(eSerVer_MemDetails, sreclaimable);
+  ADD_FIELD(eSerVer_MemDetails, shared);
 }
 
 void serialize(SerializeControl *control, DiskIoStat *datum) {

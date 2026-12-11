@@ -55,6 +55,8 @@ constexpr const char *TITLE_WRITE = "Write";
 // Memory chart titles
 constexpr const char *TITLE_USED = "Used";
 constexpr const char *TITLE_AVAILABLE = "Available";
+constexpr const char *TITLE_CACHE = "Cache";
+constexpr const char *TITLE_SHARED = "Shared";
 
 // Net chart titles
 constexpr const char *TITLE_RECV = "Recv";

@@ -28,6 +28,12 @@ void system_mem_chart_update(SystemMemChartState &my_state,
   my_state.times[new_idx] = update_at;
   my_state.used[new_idx] = used_kb;
   my_state.available[new_idx] = mem.mem_available;
+  my_state.shared[new_idx] = mem.shared;
+
+  uint64_t sum_cache = mem.cached + mem.buffers + mem.sreclaimable;
+  if (sum_cache < mem.shared) sum_cache = mem.shared;
+
+  my_state.cache[new_idx] = sum_cache - mem.shared;
 
   // Find top memory process (store in KB to match system values)
   my_state.top_processes[new_idx] =
@@ -61,16 +67,28 @@ void system_mem_chart_draw(FrameContext & /*ctx*/, ViewState &view_state) {
                          my_state.track.size, 0, spec);
       ImPlot::PlotShaded(TITLE_AVAILABLE, my_state.times, my_state.available,
                          my_state.track.size, 0, spec);
+      ImPlot::PlotShaded(TITLE_SHARED, my_state.times, my_state.shared,
+                         my_state.track.size, 0, spec);
+      ImPlot::PlotShaded(TITLE_CACHE, my_state.times, my_state.cache,
+                         my_state.track.size, 0, spec);
 
       spec.FillAlpha = FILL_ALPHA_FULL;
       ImPlot::PlotLine(TITLE_USED, my_state.times, my_state.used,
                        my_state.track.size, spec);
       ImPlot::PlotLine(TITLE_AVAILABLE, my_state.times, my_state.available,
                        my_state.track.size, spec);
+      ImPlot::PlotLine(TITLE_SHARED, my_state.times, my_state.shared,
+                       my_state.track.size, spec);
+      ImPlot::PlotLine(TITLE_CACHE, my_state.times, my_state.cache,
+                       my_state.track.size, spec);
 
       chart_add_tooltip(TITLE_USED,
                         "MemTotal - MemAvailable from /proc/meminfo");
       chart_add_tooltip(TITLE_AVAILABLE, "MemAvailable from /proc/meminfo");
+      chart_add_tooltip(TITLE_SHARED, "Shmem from /proc/meminfo");
+      chart_add_tooltip(
+          TITLE_CACHE,
+          "Cached + Buffers + SReclaimable - Shmem from /proc/meminfo");
 
       show_top_process_tooltip(my_state.track, my_state.times, my_state.used,
                                my_state.top_processes, "Used",

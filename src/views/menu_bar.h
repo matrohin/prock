@@ -21,8 +21,7 @@ struct PreferencesState {
   bool font_needs_reload = false; // Signal to reload font atlas
   bool show_debug_fps = false;    // Debug-only FPS overlay; flip in code
   bool show_menu_on_alt = false;
-  bool cpu_per_core =
-      false; // CPU % as per-core (can exceed 100%) vs normalized
+  bool cpu_per_core = false;
   bool auto_follow = true;
   bool y_auto_fit = true; // continuously auto-fit chart Y axes to data
   bool font_list_requested = false;

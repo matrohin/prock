@@ -52,6 +52,10 @@ inline CpuCoreStat cpu_core_stat_from_ticks(ulong user, ulong nice,
 struct MemInfo {
   uint64_t mem_total;
   uint64_t mem_available;
+  uint64_t cached;
+  uint64_t buffers;
+  uint64_t sreclaimable;
+  uint64_t shared;
 };
 
 // From /proc/diskstats - cumulative system-wide I/O

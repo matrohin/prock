@@ -488,6 +488,7 @@ static MemInfo read_mem_info() {
 
   MemInfo result = {};
   char line[256];
+
   while (fgets(line, sizeof(line), meminfo_file)) {
     char key[64];
     ulong value;
@@ -497,6 +498,14 @@ static MemInfo read_mem_info() {
         result.mem_total = value;
       } else if (strcmp(key, "MemAvailable") == 0) {
         result.mem_available = value;
+      } else if (strcmp(key, "Cached") == 0) {
+        result.cached = value;
+      } else if (strcmp(key, "Buffers") == 0) {
+        result.buffers = value;
+      } else if (strcmp(key, "Shmem") == 0) {
+        result.shared = value;
+      } else if (strcmp(key, "SReclaimable") == 0) {
+        result.sreclaimable = value;
       }
     }
   }
