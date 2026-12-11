@@ -59,24 +59,20 @@ void system_io_chart_draw(FrameContext & /*ctx*/, ViewState &view_state) {
       chart_add_tooltip(TITLE_READ, "sectors read from /proc/diskstats");
       chart_add_tooltip(TITLE_WRITE, "sectors written from /proc/diskstats");
 
-      if (ImPlot::IsPlotHovered() && my_state.track.size > 0) {
-        ImPlotPoint mouse = ImPlot::GetPlotMousePos();
-        const uint32_t i = lower_bound(
-            my_state.track.size,
-            [&](const uint32_t k) {
-              return my_state.times[my_state.track.to_data_idx(k)];
-            },
-            mouse.x);
-        const uint32_t data_idx = my_state.track.to_data_idx(i);
-        char read_buf[32];
-        char write_buf[32];
-        common_format_io_rate_mb(my_state.read_mb_per_sec[data_idx], read_buf,
-                                 sizeof(read_buf), nullptr);
-        common_format_io_rate_mb(my_state.write_mb_per_sec[data_idx], write_buf,
-                                 sizeof(write_buf), nullptr);
+      if (chart_is_data_hovered(my_state.track)) {
+        const uint32_t data_idx =
+            chart_hovered_point_data_idx(my_state.track, my_state.times);
+
         ImGui::BeginTooltip();
-        ImGui::Text("Read: %s", read_buf);
-        ImGui::Text("Write: %s", write_buf);
+
+        char buf[32];
+        common_format_io_rate_mb(my_state.read_mb_per_sec[data_idx], buf,
+                                 sizeof(buf), nullptr);
+        ImGui::Text("%s: %s", TITLE_READ, buf);
+        common_format_io_rate_mb(my_state.write_mb_per_sec[data_idx], buf,
+                                 sizeof(buf), nullptr);
+        ImGui::Text("%s: %s", TITLE_WRITE, buf);
+
         ImGui::EndTooltip();
       }
 

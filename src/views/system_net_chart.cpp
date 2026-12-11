@@ -59,6 +59,23 @@ void system_net_chart_draw(FrameContext & /*ctx*/, ViewState &view_state) {
       chart_add_tooltip(TITLE_RECV, "receive bytes from /proc/net/dev");
       chart_add_tooltip(TITLE_SEND, "transmit bytes from /proc/net/dev");
 
+      if (chart_is_data_hovered(my_state.track)) {
+        const uint32_t data_idx =
+            chart_hovered_point_data_idx(my_state.track, my_state.times);
+
+        ImGui::BeginTooltip();
+
+        char buf[32];
+        common_format_io_rate_mb(my_state.recv_mb_per_sec[data_idx], buf,
+                                 sizeof(buf), nullptr);
+        ImGui::Text("%s: %s", TITLE_RECV, buf);
+        common_format_io_rate_mb(my_state.send_mb_per_sec[data_idx], buf,
+                                 sizeof(buf), nullptr);
+        ImGui::Text("%s: %s", TITLE_SEND, buf);
+
+        ImGui::EndTooltip();
+      }
+
       ImPlot::EndPlot();
     }
 

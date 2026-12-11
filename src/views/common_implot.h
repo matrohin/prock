@@ -12,40 +12,25 @@ inline ImPlotSpec chart_spec() {
   return spec;
 }
 
-// Show tooltip with top process on chart hover
-// format_value :: (double, char *, int, void *)
-// TODO: refactor the format_value away and just make it simpler
-template <class F>
-void show_top_process_tooltip(const ChartTrack &track,
-                              const ChartData<double> &times,
-                              const ChartData<double> &system_values,
-                              const ChartData<TopProcess> &top_processes,
-                              const char *system_label, F format_value) {
-  if (!ImPlot::IsPlotHovered() || track.size == 0) {
-    return;
-  }
-  ImPlotPoint mouse = ImPlot::GetPlotMousePos();
+inline bool chart_is_data_hovered(const ChartTrack &track) {
+  return ImPlot::IsPlotHovered() && track.size > 0;
+}
+
+inline uint32_t chart_hovered_point_data_idx(const ChartTrack &track,
+                                             const ChartData<double> &times) {
+  const ImPlotPoint mouse = ImPlot::GetPlotMousePos();
   const uint32_t idx = lower_bound(
       track.size,
-      [&track, times](const uint32_t i) { return times[track.to_data_idx(i)]; },
+      [&track, &times](const uint32_t i) {
+        return times[track.to_data_idx(i)];
+      },
       mouse.x);
-  const uint32_t data_idx = track.to_data_idx(idx);
+  return track.to_data_idx(idx);
+}
 
-  bool is_system = true;
-  bool is_process = false;
-  char system_buf[32];
-  format_value(system_values[data_idx], system_buf, sizeof(system_buf),
-               &is_system);
-  ImGui::BeginTooltip();
-  ImGui::Text("%s: %s", system_label, system_buf);
-  const TopProcess &top = top_processes[data_idx];
-  if (top.pid > 0) {
-    char top_buf[32];
-    format_value(top.value, top_buf, sizeof(top_buf), &is_process);
-    ImGui::Text("Top: %s (PID %d) %s", top.name.data ? top.name.data : "?",
-                top.pid, top_buf);
-  }
-  ImGui::EndTooltip();
+inline void chart_top_process_text(const TopProcess &top, const char *value) {
+  ImGui::Text("Top: %s (PID %d) %s", top.name.data ? top.name.data : "?",
+              top.pid, value);
 }
 
 inline void chart_add_tooltip(const char *title, const char *tooltip) {

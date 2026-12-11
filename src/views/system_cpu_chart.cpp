@@ -55,6 +55,22 @@ void system_cpu_chart_update(SystemCpuChartState &my_state, BumpArena &arena,
       });
 }
 
+// Per-core view: system * num_cores (to match stacked scale), process
+// as-is Total view: system as-is, process / num_cores (to normalize to 0-100%)
+static void format_tooltip_value(const double val, char *buf, const int size,
+                                 const int num_cores, const bool per_core,
+                                 const bool is_system) {
+  double cpu_perc = val;
+  if (num_cores > 0) {
+    if (is_system && per_core) {
+      cpu_perc = val * num_cores;
+    } else if (!is_system && !per_core) {
+      cpu_perc = val / num_cores;
+    }
+  }
+  snprintf(buf, size, "%.1f%%", cpu_perc);
+}
+
 void system_cpu_chart_draw(FrameContext &ctx, ViewState &view_state) {
   ZoneScoped;
   SystemCpuChartState &my_state = view_state.system_cpu_chart_state;
@@ -154,26 +170,28 @@ void system_cpu_chart_draw(FrameContext &ctx, ViewState &view_state) {
       }
 
       // Show tooltip with top process on hover
-      // Per-core view: system * num_cores (to match stacked scale), process
-      // as-is Total view: system as-is, process / num_cores (to normalize to
-      // 0-100%)
-      const int num_cores = my_state.num_cores;
-      show_top_process_tooltip(
-          my_state.track, my_state.times, my_state.total_usage,
-          my_state.top_processes, "Total",
-          [num_cores, per_core](const double val, char *buf, const int size,
-                                void *user_data) {
-            const bool is_system = user_data && *static_cast<bool *>(user_data);
-            double cpu_perc = val;
-            if (num_cores > 0) {
-              if (is_system && per_core) {
-                cpu_perc = val * num_cores;
-              } else if (!is_system && !per_core) {
-                cpu_perc = val / num_cores;
-              }
-            }
-            snprintf(buf, size, "%.1f%%", cpu_perc);
-          });
+      if (chart_is_data_hovered(my_state.track)) {
+        const uint32_t data_idx =
+            chart_hovered_point_data_idx(my_state.track, my_state.times);
+        const int num_cores = my_state.num_cores;
+
+        ImGui::BeginTooltip();
+        char buf[32];
+
+        format_tooltip_value(my_state.total_usage[data_idx], buf, sizeof(buf),
+                             num_cores, per_core, true);
+        ImGui::Text("%s: %s", TITLE_TOTAL, buf);
+
+        const TopProcess &top = my_state.top_processes[data_idx];
+        if (top.pid > 0) {
+          ImGui::Spacing();
+          format_tooltip_value(top.value, buf, sizeof(buf), num_cores, per_core,
+                               false);
+          chart_top_process_text(top, buf);
+        }
+
+        ImGui::EndTooltip();
+      }
 
       ImPlot::EndPlot();
     }

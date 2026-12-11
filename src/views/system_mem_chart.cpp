@@ -63,9 +63,9 @@ void system_mem_chart_draw(FrameContext & /*ctx*/, ViewState &view_state) {
       ImPlotSpec spec = chart_spec();
       spec.FillAlpha = FILL_ALPHA_LOW;
       spec.Offset = my_state.track.head;
-      ImPlot::PlotShaded(TITLE_USED, my_state.times, my_state.used,
-                         my_state.track.size, 0, spec);
       ImPlot::PlotShaded(TITLE_AVAILABLE, my_state.times, my_state.available,
+                         my_state.track.size, 0, spec);
+      ImPlot::PlotShaded(TITLE_USED, my_state.times, my_state.used,
                          my_state.track.size, 0, spec);
       ImPlot::PlotShaded(TITLE_SHARED, my_state.times, my_state.shared,
                          my_state.track.size, 0, spec);
@@ -73,26 +73,52 @@ void system_mem_chart_draw(FrameContext & /*ctx*/, ViewState &view_state) {
                          my_state.track.size, 0, spec);
 
       spec.FillAlpha = FILL_ALPHA_FULL;
-      ImPlot::PlotLine(TITLE_USED, my_state.times, my_state.used,
-                       my_state.track.size, spec);
       ImPlot::PlotLine(TITLE_AVAILABLE, my_state.times, my_state.available,
+                       my_state.track.size, spec);
+      ImPlot::PlotLine(TITLE_USED, my_state.times, my_state.used,
                        my_state.track.size, spec);
       ImPlot::PlotLine(TITLE_SHARED, my_state.times, my_state.shared,
                        my_state.track.size, spec);
       ImPlot::PlotLine(TITLE_CACHE, my_state.times, my_state.cache,
                        my_state.track.size, spec);
 
+      chart_add_tooltip(TITLE_AVAILABLE, "MemAvailable from /proc/meminfo");
       chart_add_tooltip(TITLE_USED,
                         "MemTotal - MemAvailable from /proc/meminfo");
-      chart_add_tooltip(TITLE_AVAILABLE, "MemAvailable from /proc/meminfo");
       chart_add_tooltip(TITLE_SHARED, "Shmem from /proc/meminfo");
       chart_add_tooltip(
           TITLE_CACHE,
           "Cached + Buffers + SReclaimable - Shmem from /proc/meminfo");
 
-      show_top_process_tooltip(my_state.track, my_state.times, my_state.used,
-                               my_state.top_processes, "Used",
-                               common_format_memory_kb);
+      if (chart_is_data_hovered(my_state.track)) {
+        const uint32_t data_idx =
+            chart_hovered_point_data_idx(my_state.track, my_state.times);
+
+        ImGui::BeginTooltip();
+        char buf[32];
+
+        common_format_memory_kb(my_state.available[data_idx], buf, sizeof(buf),
+                                nullptr);
+        ImGui::Text("%s: %s", TITLE_AVAILABLE, buf);
+        common_format_memory_kb(my_state.used[data_idx], buf, sizeof(buf),
+                                nullptr);
+        ImGui::Text("%s: %s", TITLE_USED, buf);
+        common_format_memory_kb(my_state.shared[data_idx], buf, sizeof(buf),
+                                nullptr);
+        ImGui::Text("%s: %s", TITLE_SHARED, buf);
+        common_format_memory_kb(my_state.cache[data_idx], buf, sizeof(buf),
+                                nullptr);
+        ImGui::Text("%s: %s", TITLE_CACHE, buf);
+
+        const TopProcess &top = my_state.top_processes[data_idx];
+        if (top.pid > 0) {
+          ImGui::Spacing();
+          common_format_memory_kb(top.value, buf, sizeof(buf), nullptr);
+          chart_top_process_text(top, buf);
+        }
+
+        ImGui::EndTooltip();
+      }
 
       ImPlot::EndPlot();
     }
