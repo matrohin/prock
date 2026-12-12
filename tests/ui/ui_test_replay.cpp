@@ -30,7 +30,8 @@ static void add_process(FakeRecording &rec, const Pid pid, const Pid ppid,
   ProcessStat stat = make_process_stat(rec.arena, pid, ppid, comm);
   stat.cmdline = comm;
   stat.num_threads = 1;
-  stat.statm_resident = rss_pages;
+  stat.rss_bytes = rss_pages * PAGE_SIZE;
+  stat.shmem_bytes = rss_pages * PAGE_SIZE / 2;
   stat.vsize = rss_pages * PAGE_SIZE * 4;
   rec.add(stat);
 }

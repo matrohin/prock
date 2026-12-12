@@ -206,8 +206,7 @@ PropertiesResponse properties_reader_read(BumpArena &temp_arena,
   props.seccomp = -1;
   props.groups = String::static_string("");
 
-  // /proc/<pid>/stat is required; statm is read only to satisfy the shared
-  // parser (its memory output is unused here).
+  // /proc/<pid>/stat is required.
   const String stat_path = String::sprintf(temp_arena, "/proc/%d/stat", pid);
   FILE *stat_file = fopen(stat_path.data, "r");
   if (!stat_file) {
@@ -222,15 +221,8 @@ PropertiesResponse properties_reader_read(BumpArena &temp_arena,
     return response;
   }
 
-  char statm_buf[128] = "";
-  const String statm_path = String::sprintf(temp_arena, "/proc/%d/statm", pid);
-  if (FILE *statm_file = fopen(statm_path.data, "r")) {
-    if (!fgets(statm_buf, sizeof(statm_buf), statm_file)) statm_buf[0] = '\0';
-    fclose(statm_file);
-  }
-
   ProcessStat tmp = {};
-  if (!proc_util_parse_stat(stat_buf, statm_buf, &tmp)) {
+  if (!proc_util_parse_stat(stat_buf, &tmp)) {
     response.error_code = EIO;
     return response;
   }

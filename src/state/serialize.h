@@ -13,7 +13,8 @@ enum SerVer : uint32_t {
   eSerVer_Init = 0,
   eSerVer_Uptime = 1,
   eSerVer_MemDetails = 2,
-  eSerVer_Latest = eSerVer_MemDetails,
+  eSerVer_ProcShmem = 3,
+  eSerVer_Latest = eSerVer_ProcShmem,
 };
 
 enum SerRecordType : uint32_t {
@@ -81,6 +82,12 @@ struct SerializeControl {
 
 #define ADD_TO(_field_added, where)                                            \
   if (control->data_version >= (_field_added)) {                               \
+    serialize(control, where);                                                 \
+  }
+
+#define REM_TO(_added, _removed, where)                                        \
+  if (control->data_version >= (_added) &&                                     \
+      control->data_version < (_removed)) {                                    \
     serialize(control, where);                                                 \
   }
 

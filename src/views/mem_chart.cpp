@@ -79,7 +79,7 @@ void mem_chart_draw(ViewState &view_state) {
         ImPlot::PlotLine(TITLE_USED, chart.times, chart.mem_resident_kb,
                          chart.track.size, spec);
 
-        chart_add_tooltip(TITLE_USED, "resident from /proc/[pid]/statm");
+        chart_add_tooltip(TITLE_USED, "VmRSS from /proc/[pid]/status");
 
         ImPlot::EndPlot();
       }

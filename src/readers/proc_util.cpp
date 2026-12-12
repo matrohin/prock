@@ -69,8 +69,7 @@ void proc_util_read_display_name(const Pid pid, char *out,
   out[len] = '\0';
 }
 
-bool proc_util_parse_stat(const char *stat_buf, const char *statm_buf,
-                          ProcessStat *out) {
+bool proc_util_parse_stat(const char *stat_buf, ProcessStat *out) {
   const char *after_comm = strrchr(stat_buf, ')');
   if (!after_comm) {
     return false;
@@ -98,30 +97,5 @@ bool proc_util_parse_stat(const char *stat_buf, const char *statm_buf,
   out->vsize = vsize;
   out->last_cpu = last_cpu;
 
-  ulong statm_resident = 0;
-  sscanf(statm_buf, "%*u %lu", &statm_resident);
-  out->statm_resident = statm_resident;
-
   return true;
-}
-
-bool proc_util_parse_status_uid(const char *status_buf, uid_t *out) {
-  const char *line = strstr(status_buf, "Uid:");
-  if (!line) return false;
-  unsigned int real_uid;
-  if (sscanf(line + 4, "%u", &real_uid) != 1) return false;
-  *out = real_uid;
-  return true;
-}
-
-void proc_util_parse_io_line(const char *line, ProcessStat *out) {
-  char key[32];
-  ulonglong value;
-  if (sscanf(line, "%31[^:]: %llu", key, &value) == 2) {
-    if (strcmp(key, "read_bytes") == 0) {
-      out->io_read_bytes = value;
-    } else if (strcmp(key, "write_bytes") == 0) {
-      out->io_write_bytes = value;
-    }
-  }
 }

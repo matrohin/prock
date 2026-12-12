@@ -50,6 +50,9 @@ static bool table_line_is_less(const BriefTableColumnId sorted_by,
   case eBriefTableColumnId_MemRssBytes:
     return left.derived_stat.mem_resident_bytes <
            right.derived_stat.mem_resident_bytes;
+  case eBriefTableColumnId_MemSharedBytes:
+    return left.derived_stat.mem_shared_bytes <
+           right.derived_stat.mem_shared_bytes;
   case eBriefTableColumnId_MemVirtBytes:
     return left.derived_stat.mem_virtual_bytes <
            right.derived_stat.mem_virtual_bytes;

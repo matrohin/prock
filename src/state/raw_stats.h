@@ -16,7 +16,8 @@ struct ProcessStat {
   int32_t num_threads;
   int32_t nice;
   uint64_t vsize;
-  uint64_t statm_resident;
+  uint64_t rss_bytes;
+  uint64_t shmem_bytes;
   uint64_t starttime;
 
   // From /proc/[pid]/io

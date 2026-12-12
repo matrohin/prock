@@ -158,7 +158,10 @@ void serialize(SerializeControl *control, ProcessStat *datum) {
   ADD_FIELD(eSerVer_Init, num_threads);
   ADD_FIELD(eSerVer_Init, nice);
   ADD_FIELD(eSerVer_Init, vsize);
-  ADD_FIELD(eSerVer_Init, statm_resident);
+  uint64_t statm_resident = 0;
+  REM_TO(eSerVer_Init, eSerVer_ProcShmem, &statm_resident);
+  ADD_FIELD(eSerVer_ProcShmem, rss_bytes);
+  ADD_FIELD(eSerVer_ProcShmem, shmem_bytes);
   ADD_FIELD(eSerVer_Init, starttime);
 
   ADD_FIELD(eSerVer_Init, io_read_bytes);

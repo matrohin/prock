@@ -29,10 +29,8 @@ StateSnapshot state_snapshot_update(BumpArena &arena, const State &old_state,
     ProcessDerivedStat &result = derived_stats.data[i];
     const ProcessStat &new_stat = snapshot.stats.data[i];
 
-    // Memory is instantaneous (no previous sample needed), so derive it for
-    // every process - including ones appearing for the first time.
-    result.mem_resident_bytes =
-        new_stat.statm_resident * old_state.system.mem_page_size;
+    result.mem_resident_bytes = new_stat.rss_bytes;
+    result.mem_shared_bytes = new_stat.shmem_bytes;
     result.mem_virtual_bytes = new_stat.vsize;
 
     while (old_state_idx < old.stats.size &&

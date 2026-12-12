@@ -67,7 +67,8 @@ ProcessStat make_stat(Pid pid, const char *comm, const char *cmdline,
   stat.num_threads = pid;
   stat.nice = -5;
   stat.vsize = pid * 1000u;
-  stat.statm_resident = pid * 4096u;
+  stat.rss_bytes = pid * 2096u;
+  stat.shmem_bytes = pid * 4096u;
   stat.starttime = pid * 7u;
   stat.io_read_bytes = pid * 3u;
   stat.io_write_bytes = pid * 4u;
@@ -89,7 +90,8 @@ void check_stat_eq(const ProcessStat &a, const ProcessStat &b) {
   CHECK(a.num_threads == b.num_threads);
   CHECK(a.nice == b.nice);
   CHECK(a.vsize == b.vsize);
-  CHECK(a.statm_resident == b.statm_resident);
+  CHECK(a.rss_bytes == b.rss_bytes);
+  CHECK(a.shmem_bytes == b.shmem_bytes);
   CHECK(a.starttime == b.starttime);
   CHECK(a.io_read_bytes == b.io_read_bytes);
   CHECK(a.io_write_bytes == b.io_write_bytes);
@@ -499,7 +501,11 @@ TEST_CASE("pre-eSerVer_Uptime recordings still replay") {
   CHECK(out.uptime_ticks == 0);
   CHECK(out.mem_info.mem_total == snap.mem_info.mem_total);
   REQUIRE(out.stats.size == snap.stats.size);
-  check_stat_eq(snap.stats.data[0], out.stats.data[0]);
+  // RSS and shmem arrived with eSerVer_ProcShmem; older recordings read 0.
+  ProcessStat expected = snap.stats.data[0];
+  expected.rss_bytes = 0;
+  expected.shmem_bytes = 0;
+  check_stat_eq(expected, out.stats.data[0]);
 
   out.owner_arena.destroy();
   snap.owner_arena.destroy();

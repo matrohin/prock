@@ -87,7 +87,7 @@ static FilterResult imgui_filter_pass_filter_ext(const ImGuiTextFilter &filter,
 
 const char *PROCESS_COPY_HEADER =
     "PID\tName\tUser\tState\tThreads\tStart Time\tCPU Total\tCPU User\tCPU "
-    "Kernel\tRSS (KB)\tVirt (KB)\tI/O Read (KB/s)\tI/O Write "
+    "Kernel\tRSS (KB)\tShmem (KB)\tVirt (KB)\tI/O Read (KB/s)\tI/O Write "
     "(KB/s)\tNice\tCommand Line\n";
 
 static void open_all_windows(const Pid pid, const char *comm,
@@ -144,6 +144,8 @@ static String process_cell_text(BumpArena &arena, const BriefTableLine &line,
     return String::sprintf(arena, "%.1f", derived.cpu_kernel_perc);
   case eBriefTableColumnId_MemRssBytes:
     return String::sprintf(arena, "%.0f", derived.mem_resident_bytes / 1024.0);
+  case eBriefTableColumnId_MemSharedBytes:
+    return String::sprintf(arena, "%.0f", derived.mem_shared_bytes / 1024.0);
   case eBriefTableColumnId_MemVirtBytes:
     return String::sprintf(arena, "%.0f", derived.mem_virtual_bytes / 1024.0);
   case eBriefTableColumnId_IoReadKbPerSec:
@@ -167,14 +169,15 @@ static void copy_process_row(Notifications &notifications, BumpArena &arena,
                              sizeof(start_time));
   const String str = String::sprintf(
       arena,
-      "%s%d\t%s\t%s\t%c\t%ld\t%s\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f\t%ld"
-      "\t%s",
+      "%s%d\t%s\t%s\t%c\t%ld\t%s\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.0f\t%.1f"
+      "\t%.1f\t%ld\t%s",
       PROCESS_COPY_HEADER, line.pid, line.name.data, line.username.data,
       line.state, line.num_threads, start_time,
       derived.cpu_user_perc + derived.cpu_kernel_perc, derived.cpu_user_perc,
       derived.cpu_kernel_perc, derived.mem_resident_bytes / 1024.0,
-      derived.mem_virtual_bytes / 1024.0, derived.io_read_kb_per_sec,
-      derived.io_write_kb_per_sec, line.nice, line.cmdline);
+      derived.mem_shared_bytes / 1024.0, derived.mem_virtual_bytes / 1024.0,
+      derived.io_read_kb_per_sec, derived.io_write_kb_per_sec, line.nice,
+      line.cmdline);
   clipboard_copy_row(notifications, str.data);
 }
 
@@ -191,13 +194,14 @@ static void copy_all_processes(Notifications &notifications, BumpArena &arena,
                                    sizeof(start_time));
         return snprintf(
             ptr, rem,
-            "%d\t%s\t%s\t%c\t%ld\t%s\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.1f\t%.1f"
-            "\t%ld\t%s\n",
+            "%d\t%s\t%s\t%c\t%ld\t%s\t%.1f\t%.1f\t%.1f\t%.0f\t%.0f\t%.0f\t%.1f"
+            "\t%.1f\t%ld\t%s\n",
             line.pid, line.name.data, line.username.data, line.state,
             line.num_threads, start_time,
             derived.cpu_user_perc + derived.cpu_kernel_perc,
             derived.cpu_user_perc, derived.cpu_kernel_perc,
             derived.mem_resident_bytes / 1024.0,
+            derived.mem_shared_bytes / 1024.0,
             derived.mem_virtual_bytes / 1024.0, derived.io_read_kb_per_sec,
             derived.io_write_kb_per_sec, line.nice, line.cmdline);
       });
@@ -525,6 +529,8 @@ static void data_columns_draw(const BriefTableLine &line, const int num_cpus,
         scale_cpu_perc(derived_stat.cpu_kernel_perc, num_cpus, cpu_per_core));
   if (ImGui::TableSetColumnIndex(eBriefTableColumnId_MemRssBytes))
     table_item_draw_memory(derived_stat.mem_resident_bytes);
+  if (ImGui::TableSetColumnIndex(eBriefTableColumnId_MemSharedBytes))
+    table_item_draw_memory(derived_stat.mem_shared_bytes);
   if (ImGui::TableSetColumnIndex(eBriefTableColumnId_MemVirtBytes))
     table_item_draw_memory(derived_stat.mem_virtual_bytes);
   if (ImGui::TableSetColumnIndex(eBriefTableColumnId_IoReadKbPerSec))
@@ -787,6 +793,11 @@ void brief_table_draw(FrameContext &ctx, ViewState &view_state,
                             ImGuiTableColumnFlags_PreferSortDescending |
                                 ImGuiTableColumnFlags_WidthFixed,
                             0.0f, eBriefTableColumnId_MemRssBytes);
+    ImGui::TableSetupColumn("Shmem",
+                            ImGuiTableColumnFlags_PreferSortDescending |
+                                ImGuiTableColumnFlags_DefaultHide |
+                                ImGuiTableColumnFlags_WidthFixed,
+                            0.0f, eBriefTableColumnId_MemSharedBytes);
     ImGui::TableSetupColumn("Virtual Size",
                             ImGuiTableColumnFlags_PreferSortDescending |
                                 ImGuiTableColumnFlags_WidthFixed,

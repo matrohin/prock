@@ -271,9 +271,8 @@ TEST_CASE("state_snapshot_update") {
     UpdateSnapshot update = {};
     ProcessStat new_proc = {};
     new_proc.pid = 100;
-    new_proc.utime = 1100;          // +100 ticks
-    new_proc.stime = 550;           // +50 ticks
-    new_proc.statm_resident = 1000; // 1000 pages
+    new_proc.utime = 1100; // +100 ticks
+    new_proc.stime = 550;  // +50 ticks
 
     update.stats.data = &new_proc;
     update.stats.size = 1;
@@ -309,7 +308,9 @@ TEST_CASE("state_snapshot_update") {
     UpdateSnapshot update = {};
     ProcessStat new_proc = {};
     new_proc.pid = 100;
-    new_proc.statm_resident = 256; // 256 pages
+    new_proc.rss_bytes = 1048576;
+    new_proc.shmem_bytes = 262144;
+    new_proc.vsize = 4194304;
 
     update.stats.data = &new_proc;
     update.stats.size = 1;
@@ -318,9 +319,12 @@ TEST_CASE("state_snapshot_update") {
     StateSnapshot result = state_snapshot_update(arena, old_state, update);
 
     REQUIRE(result.derived_stats.size == 1);
-    // 256 pages * 4096 bytes = 1048576 bytes
     CHECK(result.derived_stats.data[0].mem_resident_bytes ==
-          doctest::Approx(256 * 4096));
+          doctest::Approx(1048576));
+    CHECK(result.derived_stats.data[0].mem_shared_bytes ==
+          doctest::Approx(262144));
+    CHECK(result.derived_stats.data[0].mem_virtual_bytes ==
+          doctest::Approx(4194304));
   }
 
   SUBCASE("I/O rate calculation") {
@@ -377,7 +381,7 @@ TEST_CASE("state_snapshot_update") {
     new_proc.pid = 100;
     new_proc.utime = 1000;
     new_proc.stime = 500;
-    new_proc.statm_resident = 100;
+    new_proc.rss_bytes = 409600;
 
     update.stats.data = &new_proc;
     update.stats.size = 1;
@@ -392,7 +396,7 @@ TEST_CASE("state_snapshot_update") {
     CHECK(result.derived_stats.data[0].cpu_kernel_perc == doctest::Approx(0.0));
     // ...but memory is instantaneous, so it's still reported on first sight.
     CHECK(result.derived_stats.data[0].mem_resident_bytes ==
-          doctest::Approx(100 * 4096));
+          doctest::Approx(409600));
   }
 
   SUBCASE("process born inside the interval is credited its whole lifetime") {
@@ -431,7 +435,8 @@ TEST_CASE("state_snapshot_update") {
     // 40 of the 100-tick budget, charged against the full interval so the
     // column stays additive against system CPU%.
     CHECK(result.derived_stats.data[0].cpu_user_perc == doctest::Approx(40.0));
-    CHECK(result.derived_stats.data[0].cpu_kernel_perc == doctest::Approx(10.0));
+    CHECK(result.derived_stats.data[0].cpu_kernel_perc ==
+          doctest::Approx(10.0));
     // Same rule for I/O: every byte was read in this interval.
     CHECK(result.derived_stats.data[0].io_read_kb_per_sec ==
           doctest::Approx(100.0));
@@ -522,7 +527,8 @@ TEST_CASE("state_snapshot_update") {
 
     REQUIRE(result.derived_stats.size == 1);
     CHECK(result.derived_stats.data[0].cpu_user_perc == doctest::Approx(40.0));
-    CHECK(result.derived_stats.data[0].cpu_kernel_perc == doctest::Approx(10.0));
+    CHECK(result.derived_stats.data[0].cpu_kernel_perc ==
+          doctest::Approx(10.0));
     // Measured from zero, not as a delta against the dead process's 8 MB -
     // which would have clamped to 0.
     CHECK(result.derived_stats.data[0].io_read_kb_per_sec ==
@@ -1455,16 +1461,14 @@ TEST_CASE("proc_util_parse_stat") {
     char stat_buf[256];
     make_stat_line(stat_buf, sizeof(stat_buf), 1234, "bash", 'S', 100, 5, 2, 1,
                    102400);
-    const char *statm_buf = "25600 2500 1000 100 0 3000 0";
 
-    CHECK(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK(proc_util_parse_stat(stat_buf, &stat));
     CHECK(stat.state == 'S');
     CHECK(stat.ppid == 100);
     CHECK(stat.utime == 5);
     CHECK(stat.stime == 2);
     CHECK(stat.num_threads == 1);
     CHECK(stat.vsize == 102400);
-    CHECK(stat.statm_resident == 2500);
   }
 
   SUBCASE("process name with parentheses") {
@@ -1472,43 +1476,37 @@ TEST_CASE("proc_util_parse_stat") {
     char stat_buf[256];
     make_stat_line(stat_buf, sizeof(stat_buf), 456, "my (weird) proc", 'R', 1,
                    10, 3, 2, 65536);
-    const char *statm_buf = "1000 500 0 0 0 0 0";
 
-    CHECK(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK(proc_util_parse_stat(stat_buf, &stat));
     CHECK(stat.state == 'R');
     CHECK(stat.ppid == 1);
     CHECK(stat.utime == 10);
     CHECK(stat.stime == 3);
     CHECK(stat.num_threads == 2);
-    CHECK(stat.statm_resident == 500);
   }
 
   SUBCASE("zombie process") {
     char stat_buf[256];
     make_stat_line(stat_buf, sizeof(stat_buf), 789, "zombie", 'Z', 1, 0, 0, 1,
                    0);
-    const char *statm_buf = "0 0 0 0 0 0 0";
 
-    CHECK(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK(proc_util_parse_stat(stat_buf, &stat));
     CHECK(stat.state == 'Z');
     CHECK(stat.vsize == 0);
-    CHECK(stat.statm_resident == 0);
   }
 
   SUBCASE("malformed stat_buf - no closing paren") {
     const char *stat_buf = "999 (truncated";
-    const char *statm_buf = "0 0";
 
-    CHECK_FALSE(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK_FALSE(proc_util_parse_stat(stat_buf, &stat));
   }
 
   SUBCASE("kernel thread - zero utime and stime") {
     char stat_buf[256];
     make_stat_line(stat_buf, sizeof(stat_buf), 2, "kthreadd", 'S', 0, 0, 0, 1,
                    0);
-    const char *statm_buf = "0 0 0 0 0 0 0";
 
-    CHECK(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK(proc_util_parse_stat(stat_buf, &stat));
     CHECK(stat.utime == 0);
     CHECK(stat.stime == 0);
     CHECK(stat.ppid == 0);
@@ -1520,80 +1518,14 @@ TEST_CASE("proc_util_parse_stat") {
     //   starttime vsize
     const char *stat_buf =
         "1234 (bash) S 100 0 0 0 -1 0 111 50 222 7 5 2 0 0 20 -5 3 0 99 102400";
-    const char *statm_buf = "25600 2500 1000 100 0 3000 0";
 
-    CHECK(proc_util_parse_stat(stat_buf, statm_buf, &stat));
+    CHECK(proc_util_parse_stat(stat_buf, &stat));
     CHECK(stat.nice == -5);
     CHECK(stat.utime == 5);
     CHECK(stat.stime == 2);
     CHECK(stat.num_threads == 3);
     CHECK(stat.starttime == 99);
     CHECK(stat.vsize == 102400);
-  }
-}
-
-// ============================================================================
-// proc_util_parse_io_line Tests
-// ============================================================================
-
-TEST_CASE("proc_util_parse_io_line") {
-  ProcessStat stat = {};
-
-  SUBCASE("read_bytes line") {
-    proc_util_parse_io_line("read_bytes: 1024\n", &stat);
-    CHECK(stat.io_read_bytes == 1024);
-    CHECK(stat.io_write_bytes == 0);
-  }
-
-  SUBCASE("write_bytes line") {
-    proc_util_parse_io_line("write_bytes: 512\n", &stat);
-    CHECK(stat.io_read_bytes == 0);
-    CHECK(stat.io_write_bytes == 512);
-  }
-
-  SUBCASE("unrelated key is ignored") {
-    proc_util_parse_io_line("rchar: 99999\n", &stat);
-    CHECK(stat.io_read_bytes == 0);
-    CHECK(stat.io_write_bytes == 0);
-  }
-
-  SUBCASE("large byte counts") {
-    proc_util_parse_io_line("read_bytes: 10737418240\n", &stat); // 10 GB
-    CHECK(stat.io_read_bytes == 10737418240ULL);
-  }
-
-  SUBCASE("multiple lines accumulate correctly") {
-    proc_util_parse_io_line("rchar: 12345\n", &stat);
-    proc_util_parse_io_line("read_bytes: 1024\n", &stat);
-    proc_util_parse_io_line("write_bytes: 512\n", &stat);
-    CHECK(stat.io_read_bytes == 1024);
-    CHECK(stat.io_write_bytes == 512);
-  }
-}
-
-// ============================================================================
-// proc_util_parse_status_uid Tests
-// ============================================================================
-
-TEST_CASE("proc_util_parse_status_uid") {
-  uid_t uid = 12345; // sentinel: must stay untouched on failure
-
-  SUBCASE("reads the real uid from a status buffer") {
-    const char *status = "Name:\tbash\nState:\tS\nPid:\t42\n"
-                         "Uid:\t1000\t1000\t1000\t1000\n"
-                         "Gid:\t1000\t1000\t1000\t1000\n";
-    CHECK(proc_util_parse_status_uid(status, &uid));
-    CHECK(uid == 1000);
-  }
-
-  SUBCASE("real uid differs from effective (setuid)") {
-    CHECK(proc_util_parse_status_uid("Uid:\t1000\t0\t0\t0\n", &uid));
-    CHECK(uid == 1000); // real uid, not the effective root
-  }
-
-  SUBCASE("missing Uid line leaves the output untouched") {
-    CHECK_FALSE(proc_util_parse_status_uid("Name:\tbash\nState:\tS\n", &uid));
-    CHECK(uid == 12345);
   }
 }
 

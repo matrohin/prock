@@ -27,6 +27,7 @@ enum BriefTableColumnId {
   eBriefTableColumnId_CpuUserPerc,
   eBriefTableColumnId_CpuKernelPerc,
   eBriefTableColumnId_MemRssBytes,
+  eBriefTableColumnId_MemSharedBytes,
   eBriefTableColumnId_MemVirtBytes,
   eBriefTableColumnId_IoReadKbPerSec,
   eBriefTableColumnId_IoWriteKbPerSec,

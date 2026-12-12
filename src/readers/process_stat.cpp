@@ -23,11 +23,6 @@ static bool read_thread_stat(const int tid, const char *stat_path,
   stat.wchan = "";
   stat.last_cpu = -1;
   stat.username = PersistentString{""};
-  stat.io_read_bytes = 0;
-  stat.io_write_bytes = 0;
-  // Per-thread memory is not meaningful (statm is process-wide) and not shown,
-  // so statm is not read here.
-  stat.statm_resident = 0;
 
   FILE *stat_file = fopen(stat_path, "r");
   FILE *comm_file = fopen(comm_path, "r");
@@ -44,6 +39,7 @@ static bool read_thread_stat(const int tid, const char *stat_path,
     return false;
   }
   stat.read_time_ns = SteadyTimeDataPoint::now();
+
   char comm_buf[64];
   if (fgets(comm_buf, sizeof(comm_buf), comm_file)) {
     size_t len = strlen(comm_buf);
@@ -56,24 +52,30 @@ static bool read_thread_stat(const int tid, const char *stat_path,
   fclose(comm_file);
   fclose(stat_file);
 
-  return proc_util_parse_stat(stat_buf, "", out);
+  return proc_util_parse_stat(stat_buf, out);
 }
 
 static bool read_process(const Pid pid, BumpArena &arena, ProcessStat *out,
                          UsernameResolver &usernames) {
   ZoneScoped;
   ZoneValue(pid);
+
+  // Shared buffers:
+  char line[256];
+  char key[64];
+
   constexpr size_t PATH_BUF_SIZE = 64;
 
   char stat_filename[PATH_BUF_SIZE];
   snprintf(stat_filename, PATH_BUF_SIZE, "/proc/%d/stat", pid);
 
-  char statm_filename[PATH_BUF_SIZE];
-  snprintf(statm_filename, PATH_BUF_SIZE, "/proc/%d/statm", pid);
-
   char io_filename[PATH_BUF_SIZE];
   snprintf(io_filename, PATH_BUF_SIZE, "/proc/%d/io", pid);
 
+  char status_filename[PATH_BUF_SIZE];
+  snprintf(status_filename, PATH_BUF_SIZE, "/proc/%d/status", pid);
+
+  // Fill out non-zero fields:
   ProcessStat &stat = *out;
   stat.pid = pid;
   stat.comm = "";
@@ -81,49 +83,45 @@ static bool read_process(const Pid pid, BumpArena &arena, ProcessStat *out,
   stat.wchan = "";
   stat.last_cpu = -1;
   stat.username = PersistentString{""};
-  stat.io_read_bytes = 0;
-  stat.io_write_bytes = 0;
+
+  // Reading /proc/{pid}/stat
 
   FILE *stat_file = fopen(stat_filename, "r");
-  FILE *statm_file = fopen(statm_filename, "r");
-  if (!stat_file || !statm_file) {
-    if (stat_file) fclose(stat_file);
-    if (statm_file) fclose(statm_file);
+  if (!stat_file) {
     return false;
   }
 
   // Read all files into buffers
   char stat_buf[512];
-  char statm_buf[128];
 
   if (!fgets(stat_buf, sizeof(stat_buf), stat_file)) {
-    fclose(statm_file);
     fclose(stat_file);
     return false;
   }
   stat.read_time_ns = SteadyTimeDataPoint::now();
-  if (!fgets(statm_buf, sizeof(statm_buf), statm_file)) {
-    fclose(statm_file);
-    fclose(stat_file);
+  fclose(stat_file);
+
+  if (!proc_util_parse_stat(stat_buf, &stat)) {
     return false;
   }
 
-  fclose(statm_file);
-  fclose(stat_file);
+  // Reading /proc/{pid}/status
 
+  uint64_t uid = 0;
+  uint64_t vm_rss_kb = 0;
+  uint64_t rss_shmem_kb = 0;
   // Resolve the owner from the status "Uid:" line (correct for non-dumpable
   // processes, whose /proc entries are owned by root).
-  char status_filename[PATH_BUF_SIZE];
-  snprintf(status_filename, PATH_BUF_SIZE, "/proc/%d/status", pid);
-  uid_t uid = 0;
-  if (FILE *status_file = fopen(status_filename, "r")) {
-    char status_buf[1024];
-    const size_t n = fread(status_buf, 1, sizeof(status_buf) - 1, status_file);
-    status_buf[n] = '\0';
-    fclose(status_file);
-    proc_util_parse_status_uid(status_buf, &uid);
-  }
+  BeaderEntity status_entities[] = {
+      {"Uid", &uid}, {"VmRSS", &vm_rss_kb}, {"RssShmem", &rss_shmem_kb}};
+  beader_read_file(status_filename, line, sizeof(line), "%63[^:]: %llu", key,
+                   Array<BeaderEntity>::static_array(status_entities));
+
   stat.username = usernames.resolve(uid);
+  stat.rss_bytes = vm_rss_kb * 1024;
+  stat.shmem_bytes = rss_shmem_kb * 1024;
+
+  // Reading /proc/{pid}/comm
 
   char comm_buf[64];
   proc_util_read_comm(pid, comm_buf, sizeof(comm_buf));
@@ -131,19 +129,14 @@ static bool read_process(const Pid pid, BumpArena &arena, ProcessStat *out,
     stat.comm = arena.alloc_string_copy(comm_buf);
   }
 
-  if (!proc_util_parse_stat(stat_buf, statm_buf, &stat)) {
-    return false;
-  }
+  // Reading /proc/{pid}/io
 
-  // Read /proc/[pid]/io (may fail due to permissions, that's OK)
-  FILE *io_file = fopen(io_filename, "r");
-  if (io_file) {
-    char io_line[128];
-    while (fgets(io_line, sizeof(io_line), io_file)) {
-      proc_util_parse_io_line(io_line, &stat);
-    }
-    fclose(io_file);
-  }
+  BeaderEntity io_entities[] = {{"read_bytes", &stat.io_read_bytes},
+                                {"write_bytes", &stat.io_write_bytes}};
+  beader_read_file(io_filename, line, sizeof(line), "%63[^:]: %llu", key,
+                   Array<BeaderEntity>::static_array(io_entities));
+
+  // Reading /proc/{pid}/cmdline
 
   char cmdline_buf[4096];
   const size_t cmdline_len =
@@ -494,7 +487,7 @@ static MemInfo read_mem_info() {
       {"MemTotal", &result.mem_total}, {"MemAvailable", &result.mem_available},
       {"Cached", &result.cached},      {"Buffers", &result.buffers},
       {"Shmem", &result.shared},       {"SReclaimable", &result.sreclaimable}};
-  beader_read_file(meminfo_file, line, sizeof(line), "%63[^:]: %lu kB", key,
+  beader_read_file(meminfo_file, line, sizeof(line), "%63[^:]: %llu kB", key,
                    Array<BeaderEntity>::static_array(entities));
 
   fclose(meminfo_file);
