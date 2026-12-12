@@ -29,6 +29,7 @@
 #include "paths.cpp"
 #include "playback/player.cpp"
 #include "playback/recorder.cpp"
+#include "readers/beader.cpp"
 #include "readers/environ_reader.cpp"
 #include "readers/font_list_reader.cpp"
 #include "readers/library_reader.cpp"

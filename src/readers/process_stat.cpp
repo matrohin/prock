@@ -2,6 +2,7 @@
 #include "proc_util.h"
 
 #include "base/containers.h"
+#include "readers/beader.h"
 #include "state/raw_stats.h"
 #include "sync.h"
 #include "tracy/Tracy.hpp"
@@ -488,27 +489,13 @@ static MemInfo read_mem_info() {
 
   MemInfo result = {};
   char line[256];
-
-  while (fgets(line, sizeof(line), meminfo_file)) {
-    char key[64];
-    ulong value;
-    // Format: "FieldName:       value kB"
-    if (sscanf(line, "%63[^:]: %lu kB", key, &value) == 2) {
-      if (strcmp(key, "MemTotal") == 0) {
-        result.mem_total = value;
-      } else if (strcmp(key, "MemAvailable") == 0) {
-        result.mem_available = value;
-      } else if (strcmp(key, "Cached") == 0) {
-        result.cached = value;
-      } else if (strcmp(key, "Buffers") == 0) {
-        result.buffers = value;
-      } else if (strcmp(key, "Shmem") == 0) {
-        result.shared = value;
-      } else if (strcmp(key, "SReclaimable") == 0) {
-        result.sreclaimable = value;
-      }
-    }
-  }
+  char key[64];
+  BeaderEntity entities[] = {
+      {"MemTotal", &result.mem_total}, {"MemAvailable", &result.mem_available},
+      {"Cached", &result.cached},      {"Buffers", &result.buffers},
+      {"Shmem", &result.shared},       {"SReclaimable", &result.sreclaimable}};
+  beader_read_file(meminfo_file, line, sizeof(line), "%63[^:]: %lu kB", key,
+                   Array<BeaderEntity>::static_array(entities));
 
   fclose(meminfo_file);
   return result;

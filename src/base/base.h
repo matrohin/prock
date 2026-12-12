@@ -32,6 +32,8 @@ inline constexpr size_t align_up(const size_t value, const size_t alignment) {
 // args_idx - the first variadic argument (0 for functions taking a va_list)
 #define PROCK_PRINTF(fmt_idx, args_idx)                                        \
   __attribute__((format(printf, fmt_idx, args_idx)))
+#define PROCK_SCANF(fmt_idx, args_idx)                                         \
+  __attribute__((format(scanf, fmt_idx, args_idx)))
 
 struct SteadyTimeDataPoint {
   int64_t at_ns;
