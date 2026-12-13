@@ -837,7 +837,10 @@ int _glfwInitWayland(void)
     // Sync so we got all initial output events
     wl_display_roundtrip(_glfw.wl.display);
 
-    if (_glfw.wl.libdecor.handle)
+    // prock: avoid loading libdecor when server-side window decorations are available
+    // GNOME still needs libdecor, but KDE, sway, etc win!
+    // Result: -90ms on startup in glfwInit + glfwCreateWindow
+    if (_glfw.wl.libdecor.handle && !_glfw.wl.decorationManager)
     {
         _glfw.wl.libdecor.context = libdecor_new(_glfw.wl.display, &libdecorInterface);
         if (_glfw.wl.libdecor.context)
