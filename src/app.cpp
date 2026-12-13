@@ -436,6 +436,7 @@ static void view_settings_write_all(ImGuiContext * /*ctx*/,
 }
 
 static bool state_init(State &state) {
+  ZoneScoped;
   const long ticks = sysconf(_SC_CLK_TCK);
   const long page_size = sysconf(_SC_PAGESIZE);
   if (ticks <= 0 || page_size <= 0) {
@@ -462,6 +463,8 @@ static bool state_init(State &state) {
 }
 
 App *app_create(const AppParams &params) {
+  ZoneScoped;
+
   SystemInfo replay_system = {};
   if (params.replay_path &&
       !playback_validate(params.replay_path, &replay_system)) {
@@ -470,33 +473,46 @@ App *app_create(const AppParams &params) {
     return nullptr;
   }
 
-  glfwSetErrorCallback(glfw_error_callback);
-  if (!glfwInit()) {
-    return nullptr;
+  float main_scale = 1;
+  GLFWwindow *window = nullptr;
+  {
+    ZoneScopedN("app_create: glfw window");
+
+    glfwSetErrorCallback(glfw_error_callback);
+    {
+      ZoneScopedN("app_create: glfw window: init");
+      if (!glfwInit()) {
+        return nullptr;
+      }
+    }
+
+    // GL ES 2.0 + GLSL 100 (WebGL 1.0)
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+    glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, "prock");
+
+
+    // Request an alpha-capable framebuffer so the window background can be made
+    // translucent (Option B transparency) while text stays opaque.
+    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
+
+    if (params.hidden_window) {
+      glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+    }
+
+    // Create window with graphics context
+    main_scale =
+        ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
+
+    {
+      ZoneScopedN("app_create: glfw window-only");
+      window = glfwCreateWindow(static_cast<int>(1280 * main_scale),
+                                static_cast<int>(800 * main_scale), "Prock",
+                                nullptr, nullptr);
+    }
   }
-
-  // GL ES 2.0 + GLSL 100 (WebGL 1.0)
-  const char *glsl_version = "#version 100";
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-  glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
-  glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
-  glfwWindowHintString(GLFW_WAYLAND_APP_ID, "prock");
-
-  // Request an alpha-capable framebuffer so the window background can be made
-  // translucent (Option B transparency) while text stays opaque.
-  glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
-
-  if (params.hidden_window) {
-    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-  }
-
-  // Create window with graphics context
-  float main_scale =
-      ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
-  GLFWwindow *window = glfwCreateWindow(static_cast<int>(1280 * main_scale),
-                                        static_cast<int>(800 * main_scale),
-                                        "Prock", nullptr, nullptr);
   if (window == nullptr) {
     return nullptr;
   }
@@ -504,13 +520,28 @@ App *app_create(const AppParams &params) {
   glfwSwapInterval(0);
 
   // Setup Dear ImGui context
-  IMGUI_CHECKVERSION();
-  ImGui::CreateContext();
-  ImPlot::CreateContext();
-  ImGuiIO &io = ImGui::GetIO();
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-  io.ConfigInputTextCursorBlink = false;
+  {
+    ZoneScopedN("app_create: imgui setup");
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImPlot::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigInputTextCursorBlink = false;
+
+    // Setup Platform/Renderer backends
+    glfwSetMouseButtonCallback(window, maintaining_second_update);
+    glfwSetKeyCallback(window, key_maintaining_second_update);
+    constexpr bool install_callbacks = true;
+    ImGui_ImplGlfw_InitForOpenGL(window, install_callbacks);
+    const char *glsl_version = "#version 100";
+    ImGui_ImplOpenGL3_Init(glsl_version);
+
+    // Redraw while the window is being resized. The ImGui GLFW backend does not
+    // install a framebuffer-size callback, so set ours after init.
+    glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+  }
 
   // TODO: >800KB allocated which is more than 256KB (slab size),
   // it would be better to allocate more (X + 256KB) for persistent storage
@@ -522,50 +553,47 @@ App *app_create(const AppParams &params) {
   view_state.persistent_arena = &app->arena;
   view_state.string_interner = InternTable::create(&app->arena);
 
-  SettingsRootDecl *settings_root_decl =
-      view_settings_root_declaration(app->arena, &view_state);
+  {
+    ZoneScopedN("app_create: settings init");
 
-  // Register custom settings handler for view options
-  ImGuiSettingsHandler handler = {};
-  handler.TypeName = "ViewSettings";
-  handler.TypeHash = ImHashStr(handler.TypeName);
-  handler.UserData = (void *)settings_root_decl;
-  handler.ReadOpenFn = view_settings_read_open;
-  handler.ReadLineFn = view_settings_read_line;
-  handler.ApplyAllFn = view_settings_apply_all;
-  handler.WriteAllFn = view_settings_write_all;
-  ImGui::GetCurrentContext()->SettingsHandlers.push_back(handler);
+    SettingsRootDecl *settings_root_decl =
+        view_settings_root_declaration(app->arena, &view_state);
 
-  g_borrowed_config = params.is_config_borrowed;
-  if (!params.is_config_borrowed) {
-    io.IniFilename = params.config_path;
-    if (!io.IniFilename || access(io.IniFilename, F_OK) != 0) {
-      ImGui::LoadIniSettingsFromMemory(DEFAULT_INI);
+    // Register custom settings handler for view options
+    ImGuiSettingsHandler handler = {};
+    handler.TypeName = "ViewSettings";
+    handler.TypeHash = ImHashStr(handler.TypeName);
+    handler.UserData = (void *)settings_root_decl;
+    handler.ReadOpenFn = view_settings_read_open;
+    handler.ReadLineFn = view_settings_read_line;
+    handler.ApplyAllFn = view_settings_apply_all;
+    handler.WriteAllFn = view_settings_write_all;
+    ImGui::GetCurrentContext()->SettingsHandlers.push_back(handler);
+
+    g_borrowed_config = params.is_config_borrowed;
+    ImGuiIO &io = ImGui::GetIO();
+    if (!params.is_config_borrowed) {
+      io.IniFilename = params.config_path;
+      if (!io.IniFilename || access(io.IniFilename, F_OK) != 0) {
+        ImGui::LoadIniSettingsFromMemory(DEFAULT_INI);
+      } else {
+        ImGui::LoadIniSettingsFromDisk(io.IniFilename);
+      }
     } else {
-      ImGui::LoadIniSettingsFromDisk(io.IniFilename);
+      load_borrowed_settings(params.config_path);
+      io.IniFilename = nullptr;
     }
-  } else {
-    load_borrowed_settings(params.config_path);
-    io.IniFilename = nullptr;
   }
 
-  style_control_init(view_state.preferences_state.theme, main_scale,
-                     view_state.preferences_state.target_fps);
-  style_control_rebuild(view_state.preferences_state.zoom_scale_pct,
-                        view_state.preferences_state.window_opacity_pct);
-  style_control_load_fonts(view_state.preferences_state.font_path,
-                           view_state.preferences_state.mono_font_path);
-
-  // Setup Platform/Renderer backends
-  glfwSetMouseButtonCallback(window, maintaining_second_update);
-  glfwSetKeyCallback(window, key_maintaining_second_update);
-  constexpr bool install_callbacks = true;
-  ImGui_ImplGlfw_InitForOpenGL(window, install_callbacks);
-  ImGui_ImplOpenGL3_Init(glsl_version);
-
-  // Redraw while the window is being resized. The ImGui GLFW backend does not
-  // install a framebuffer-size callback, so set ours after init.
-  glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+  {
+    ZoneScopedN("app_create: style_control");
+    style_control_init(view_state.preferences_state.theme, main_scale,
+                       view_state.preferences_state.target_fps);
+    style_control_rebuild(view_state.preferences_state.zoom_scale_pct,
+                          view_state.preferences_state.window_opacity_pct);
+    style_control_load_fonts(view_state.preferences_state.font_path,
+                             view_state.preferences_state.mono_font_path);
+  }
 
   // Setup state. In replay the system info comes from the recording (needed for
   // correct CPU%/RSS/start-time); otherwise it is read from the live host.
@@ -576,47 +604,51 @@ App *app_create(const AppParams &params) {
     return nullptr;
   }
 
-  app->sync.replay_mode = params.replay_path != nullptr;
-  view_state.sync = &app->sync;
-  view_state.replay_state.active_path = params.replay_path;
-  app->sync.update_period.store(view_state.preferences_state.update_period);
-  Sync *sync = &app->sync;
+  {
+    ZoneScopedN("app_create: init threads");
 
-  if (app->sync.replay_mode) {
-    app->sync.playback.paused.store(params.replay_start_paused);
-    app->producer_thread =
-        std::thread{[sync, replay_path = params.replay_path] {
-          pthread_setname_np(pthread_self(), "playback");
-          playback_loop(*sync, replay_path);
-        }};
-  } else {
-    app->producer_thread =
-        std::thread{[sync, ticks = app->state.system.ticks_in_second] {
-          pthread_setname_np(pthread_self(), "gathering");
-          GatheringState gathering_state = {};
-          gathering_state.ticks_in_second = ticks;
-          gathering_state.usernames =
-              UsernameResolver::create(&gathering_state.persistent_arena);
-          while (!sync->quit.load()) {
-            process_stat_gather(gathering_state, *sync);
-          }
-        }};
+    app->sync.replay_mode = params.replay_path != nullptr;
+    view_state.sync = &app->sync;
+    view_state.replay_state.active_path = params.replay_path;
+    app->sync.update_period.store(view_state.preferences_state.update_period);
+    Sync *sync = &app->sync;
+
+    if (app->sync.replay_mode) {
+      app->sync.playback.paused.store(params.replay_start_paused);
+      app->producer_thread =
+          std::thread{[sync, replay_path = params.replay_path] {
+            pthread_setname_np(pthread_self(), "playback");
+            playback_loop(*sync, replay_path);
+          }};
+    } else {
+      app->producer_thread =
+          std::thread{[sync, ticks = app->state.system.ticks_in_second] {
+            pthread_setname_np(pthread_self(), "gathering");
+            GatheringState gathering_state = {};
+            gathering_state.ticks_in_second = ticks;
+            gathering_state.usernames =
+                UsernameResolver::create(&gathering_state.persistent_arena);
+            while (!sync->quit.load()) {
+              process_stat_gather(gathering_state, *sync);
+            }
+          }};
+    }
+
+    app->proc_reader_thread = std::thread{[sync] {
+      pthread_setname_np(pthread_self(), "proc_reader");
+      on_demand_reader_loop(*sync);
+    }};
+
+    app->actions_thread = std::thread{[sync] {
+      pthread_setname_np(pthread_self(), "od_actions");
+      on_demand_actions_loop(*sync);
+    }};
+
+    app->recorder_thread = std::thread{[sync] {
+      pthread_setname_np(pthread_self(), "recorder");
+      recorder_loop(*sync);
+    }};
   }
-
-  app->proc_reader_thread = std::thread{[sync] {
-    pthread_setname_np(pthread_self(), "proc_reader");
-    on_demand_reader_loop(*sync);
-  }};
-
-  app->actions_thread = std::thread{[sync] {
-    pthread_setname_np(pthread_self(), "od_actions");
-    on_demand_actions_loop(*sync);
-  }};
-
-  app->recorder_thread = std::thread{[sync] {
-    pthread_setname_np(pthread_self(), "recorder");
-    recorder_loop(*sync);
-  }};
 
   return app;
 }

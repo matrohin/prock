@@ -75,6 +75,7 @@ static void apply_plot_opacity(const float opacity) {
 }
 
 void style_control_rebuild(const int zoom_pct, const int opacity_pct) {
+  ZoneScoped;
   if (g_applied_zoom_scale == zoom_pct && g_applied_opacity == opacity_pct)
     return;
 
@@ -285,6 +286,7 @@ void style_control_select_theme(const Theme theme) {
 
 void style_control_init(const Theme theme, const float monitor_scale,
                         const int target_fps) {
+  ZoneScoped;
   style_control_select_theme(theme);
   style_control_set_target_fps(target_fps);
   g_base_style.AntiAliasedLines = true;
@@ -345,6 +347,7 @@ static ImFont *add_font(ImGuiIO &io, const char *path, const float size,
 
 void style_control_load_fonts(const char *font_path,
                               const char *mono_font_path) {
+  ZoneScoped;
   ImGuiIO &io = ImGui::GetIO();
   io.Fonts->Clear();
   // FreeType light hinting: snap glyphs to the pixel grid vertically only (like
