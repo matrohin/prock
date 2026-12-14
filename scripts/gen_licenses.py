@@ -43,7 +43,7 @@ def font_copyright(header_rel):
 LIBRARIES = [
     ("Dear ImGui", "imgui/LICENSE.txt", None),
     ("ImPlot", "implot/LICENSE", None),
-    ("GLFW", "glfw-3.4/LICENSE.md", None),
+    ("GLFW", "glfw-3.5.1/LICENSE.md", None),
     ("Inter", "inter/LICENSE", None),
     ("JetBrains Mono", "jetbrains-mono/LICENSE", None),
     ("Material Symbols", "material-symbols/LICENSE",

@@ -26,7 +26,8 @@ add_link_options(-Wl,-z,relro,-z,now)
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>")
 
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-add_subdirectory(third-party/glfw-3.4)
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third-party/glfw-3.5.1)
 add_subdirectory(third-party/tracy)
 
 add_library(project_warnings INTERFACE)
