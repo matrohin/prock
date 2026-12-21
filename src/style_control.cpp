@@ -16,7 +16,6 @@
 
 #include <algorithm>
 
-static Theme g_applied_theme = eTheme_COUNT;
 static float g_monitor_scale = 1.0f;
 static ImFont *g_mono_font = nullptr;
 static int g_applied_opacity = 0;
@@ -118,7 +117,7 @@ static void apply_geometry(ImGuiStyle &style) {
   style.ScrollbarSize = 11.0f;
 }
 
-static bool is_color_set(const ImVec4 &c) {
+bool is_color_set(const ImVec4 &c) {
   return c.x != 0.0f || c.y != 0.0f || c.z != 0.0f || c.w != 0.0f;
 }
 
@@ -241,6 +240,50 @@ static void apply_colors(const ColorsConfig &config, ImGuiStyle *dst) {
   // clang-format on
 }
 
+// The style color apply_colors sets from a configurable color at full alpha,
+// or ImGuiCol_COUNT when there is none.
+static ImGuiCol style_color_of(const ConfigurableColor c) {
+  switch (c) {
+    // clang-format off
+    case eConfigurableColor_Background:         return ImGuiCol_WindowBg;
+    case eConfigurableColor_Border:             return ImGuiCol_Border;
+    case eConfigurableColor_Panel:              return ImGuiCol_PopupBg;
+    case eConfigurableColor_PanelAccent:        return ImGuiCol_FrameBg;
+    case eConfigurableColor_PanelAccentStrong:  return ImGuiCol_FrameBgHovered;
+    case eConfigurableColor_Element:            return ImGuiCol_CheckMark;
+    case eConfigurableColor_ElementHovered:     return ImGuiCol_TabSelectedOverline;
+    case eConfigurableColor_ElementActive:      return ImGuiCol_SliderGrabActive;
+    case eConfigurableColor_ElementBg:          return ImGuiCol_Button;
+    case eConfigurableColor_ElementBgHovered:   return ImGuiCol_ButtonHovered;
+    case eConfigurableColor_ElementBgActive:    return ImGuiCol_ButtonActive;
+    case eConfigurableColor_Text:               return ImGuiCol_Text;
+    case eConfigurableColor_TextMuted:          return ImGuiCol_TextDisabled;
+    case eConfigurableColor_Info:               return ImGuiCol_TextLink;
+    case eConfigurableColor_Ok:
+    case eConfigurableColor_Err:
+    case eConfigurableColor_Warn:
+    case eConfigurableColor_COUNT:              return ImGuiCol_COUNT;
+    // clang-format on
+  }
+  return ImGuiCol_COUNT;
+}
+
+ColorsConfig style_control_theme_colors(const Theme theme) {
+  const ThemeColors spec = theme_get_spec(theme);
+  ColorsConfig result = spec.config;
+
+  ImGuiStyle stock;
+  if (spec.set_base_style) (*spec.set_base_style)(&stock);
+
+  for (int c = eConfigurableColor_FIRST; c < eConfigurableColor_COUNT; c++) {
+    const ImGuiCol col = style_color_of((ConfigurableColor)c);
+    if (col != ImGuiCol_COUNT && !is_color_set(result.colors[c])) {
+      result.colors[c] = stock.Colors[col];
+    }
+  }
+  return result;
+}
+
 constexpr int kFirstCustomColormapTheme = eTheme_Nord;
 static ImPlotColormap
     g_registered_colormaps[eTheme_COUNT - kFirstCustomColormapTheme + 2];
@@ -262,8 +305,6 @@ register_colormap_if_missing(const Theme theme,
 }
 
 void style_control_select_theme(const Theme theme) {
-  if (theme == g_applied_theme) return;
-
   const ThemeColors colors = theme_get_spec(theme);
   const ImPlotColormap colormap =
       register_colormap_if_missing(theme, colors.config.plot_colors);
@@ -276,12 +317,17 @@ void style_control_select_theme(const Theme theme) {
   apply_geometry(g_base_style);
   apply_chart_colormap(colormap);
 
-  g_applied_theme = theme;
   // The live style is only refreshed from g_base_style by
   // style_control_rebuild, which short-circuits on unchanged zoom/opacity.
   // Invalidate that gate so the next rebuild copies the new theme colors
   // through even when scale is unchanged.
   g_applied_zoom_scale = -1;
+}
+
+void style_control_override_custom_colors(const ColorsConfig &custom) {
+  // For now we handle only the configurable colors array, but potentially in
+  // the future we can also support overriding the plots array.
+  apply_colors(custom, &g_base_style);
 }
 
 void style_control_init(const Theme theme, const float monitor_scale,

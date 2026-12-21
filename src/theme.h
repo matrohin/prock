@@ -69,7 +69,8 @@ inline const char *theme_codename(const Theme theme) {
 }
 
 enum ConfigurableColor {
-  eConfigurableColor_Background,
+  eConfigurableColor_FIRST,
+  eConfigurableColor_Background = eConfigurableColor_FIRST,
   eConfigurableColor_Border,
   eConfigurableColor_Panel,
   eConfigurableColor_PanelAccent,
@@ -88,6 +89,32 @@ enum ConfigurableColor {
   eConfigurableColor_Info,
   eConfigurableColor_COUNT,
 };
+
+inline const char *configurable_color_ui_name(ConfigurableColor c) {
+  switch (c) {
+    // clang-format off
+    case eConfigurableColor_Background:         return "Background";
+    case eConfigurableColor_Border:             return "Border";
+    case eConfigurableColor_Panel:              return "Panel";
+    case eConfigurableColor_PanelAccent:        return "Panel Accent";
+    case eConfigurableColor_PanelAccentStrong:  return "Panel Accent Strong";
+    case eConfigurableColor_Element:            return "Element";
+    case eConfigurableColor_ElementHovered:     return "Element Hovered";
+    case eConfigurableColor_ElementActive:      return "Element Active";
+    case eConfigurableColor_ElementBg:          return "Element Bg";
+    case eConfigurableColor_ElementBgHovered:   return "Element Bg Hovered";
+    case eConfigurableColor_ElementBgActive:    return "Element Bg Active";
+    case eConfigurableColor_Text:               return "Text";
+    case eConfigurableColor_TextMuted:          return "Text Muted";
+    case eConfigurableColor_Ok:                 return "Ok";
+    case eConfigurableColor_Err:                return "Err";
+    case eConfigurableColor_Warn:               return "Warn";
+    case eConfigurableColor_Info:               return "Info";
+    case eConfigurableColor_COUNT:              return "Unknown";
+    // clang-format on
+  }
+  return "Unknown";
+}
 
 using SetBaseStyleFn = void (*)(ImGuiStyle *);
 

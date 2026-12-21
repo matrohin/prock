@@ -3,6 +3,7 @@
 #include "constants.h"
 #include "style_control.h"
 #include "views/common.h"
+#include "views/icons.h"
 #include "views/licenses.h"
 #include "views/on_demand_common.h"
 #include "views/process_host.h"
@@ -23,10 +24,12 @@ static constexpr float PERIODS[] = {0.0f, 0.25f, 0.5f,
 static const char *PERIOD_LABELS[] = {"Paused", "0.25s", "0.5s",
                                       "1s",     "2s",    "5s"};
 static const char *PREFERENCES_TITLE = "Preferences";
+static const char *CUSTOM_COLORS_TITLE = "Custom Colors";
 static const char *ABOUT_TITLE = "About Prock";
 static const char *LICENSES_TITLE = "Licenses";
 static constexpr float UI_ELEMENT_WIDTH = 220.0f;
 static constexpr float FONT_POPUP_WIDTH = 300.0f;
+static constexpr float CUSTOM_COLORS_WIDTH = 400.0f;
 static constexpr float SETTING_LABEL_WIDTH = 130.0f;
 static constexpr float CLOSE_BUTTON_WIDTH = 120.0f;
 
@@ -149,6 +152,107 @@ static void draw_font_picker(PreferencesState &prefs, const char *label,
   ImGui::PopID();
 }
 
+static void update_style(const PreferencesState &prefs) {
+  style_control_select_theme(prefs.theme);
+  style_control_override_custom_colors(prefs.custom_colors);
+  style_control_rebuild(prefs.zoom_scale_pct, prefs.window_opacity_pct);
+}
+
+static bool theme_combo_box(PreferencesState &prefs) {
+  bool changed_style = false;
+  if (ImGui::BeginCombo("##Theme", theme_ui_name(prefs.theme))) {
+    for (int i = 0; i < static_cast<int>(eTheme_COUNT); i++) {
+      const Theme t = static_cast<Theme>(i);
+      const bool is_selected = prefs.theme == t;
+      if (ImGui::Selectable(theme_ui_name(t), is_selected)) {
+        prefs.theme = t;
+        changed_style = true;
+      }
+      if (is_selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return changed_style;
+}
+
+static void draw_custom_colors_window(PreferencesState &prefs) {
+  if (!prefs.show_custom_colors) return;
+
+  ImGui::SetNextWindowSize(ImVec2(ui_scale() * CUSTOM_COLORS_WIDTH, 0.0f),
+                           ImGuiCond_Appearing);
+  if (ImGui::Begin(CUSTOM_COLORS_TITLE, &prefs.show_custom_colors,
+                   ImGuiWindowFlags_None)) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float row_h = ImGui::GetFrameHeight();
+
+    float label_w = 0.0f;
+    for (int c = eConfigurableColor_FIRST; c < eConfigurableColor_COUNT; c++) {
+      const char *name = configurable_color_ui_name((ConfigurableColor)c);
+      label_w = std::max(label_w, ImGui::CalcTextSize(name).x);
+    }
+
+    // leave space on the right for the reset and the label:
+    const float left_control_width =
+        -(row_h + label_w + style.ItemSpacing.x * 2);
+
+    bool changed_style = false;
+    ImGui::SetNextItemWidth(left_control_width);
+    changed_style |= theme_combo_box(prefs);
+
+    ImGui::SameLine();
+    ImGui::Dummy(ImVec2(row_h, row_h));
+
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Theme");
+
+    const ColorsConfig theme_colors = style_control_theme_colors(prefs.theme);
+    for (int c = eConfigurableColor_FIRST; c < eConfigurableColor_COUNT; c++) {
+      ImGui::PushID(c);
+      ImVec4 &stored = prefs.custom_colors.colors[c];
+      const bool overridden = is_color_set(stored);
+
+      ImVec4 color = overridden ? stored : theme_colors.colors[c];
+      ImGui::SetNextItemWidth(left_control_width);
+      if (ImGui::ColorEdit4("##color", &color.x)) {
+        stored = color;
+        changed_style = true;
+      }
+
+      ImGui::SameLine();
+      if (overridden) {
+        if (ImGui::Button(ICON_MD_REFRESH, ImVec2(row_h, row_h))) {
+          stored = ImVec4();
+          changed_style = true;
+        }
+        ImGui::SetItemTooltip("Reset to theme color");
+      } else {
+        ImGui::Dummy(ImVec2(row_h, row_h));
+      }
+
+      ImGui::SameLine();
+      ImGui::TextUnformatted(configurable_color_ui_name((ConfigurableColor)c));
+      ImGui::PopID();
+    }
+
+    ImGui::Spacing();
+
+    if (ImGui::Button("Close")) {
+      prefs.show_custom_colors = false;
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("Reset All")) {
+      memset(prefs.custom_colors.colors, 0, sizeof(prefs.custom_colors.colors));
+      changed_style = true;
+    }
+
+    if (changed_style) update_style(prefs);
+  }
+  ImGui::End();
+}
+
 static void draw_preferences_modal(PreferencesState &prefs) {
   if (prefs.show_preferences_modal) {
     ImGui::OpenPopup(PREFERENCES_TITLE);
@@ -159,7 +263,6 @@ static void draw_preferences_modal(PreferencesState &prefs) {
 
   if (ImGui::BeginPopupModal(PREFERENCES_TITLE, &prefs.show_preferences_modal,
                              ImGuiWindowFlags_AlwaysAutoResize)) {
-    // Esc closes the preferences modal
     if (popup_close_on_escape()) {
       prefs.show_preferences_modal = false;
     }
@@ -178,29 +281,13 @@ static void draw_preferences_modal(PreferencesState &prefs) {
 
     setting_label("Theme");
     ImGui::SetNextItemWidth(UI_ELEMENT_WIDTH * scale);
-    if (ImGui::BeginCombo("##Theme", theme_ui_name(prefs.theme))) {
-      for (int i = 0; i < static_cast<int>(eTheme_COUNT); i++) {
-        const Theme t = static_cast<Theme>(i);
-        const bool is_selected = prefs.theme == t;
-        if (ImGui::Selectable(theme_ui_name(t), is_selected)) {
-          prefs.theme = t;
-          changed_style = true;
-        }
-        if (is_selected) {
-          ImGui::SetItemDefaultFocus();
-        }
-      }
-      ImGui::EndCombo();
-    }
+    changed_style |= theme_combo_box(prefs);
 
     changed_style |=
         input_int("Zoom", prefs.zoom_scale_pct, ZOOM_MIN_PCT, ZOOM_MAX_PCT);
     changed_style |= input_int("Opacity", prefs.window_opacity_pct, 0, 100);
 
-    if (changed_style) {
-      style_control_select_theme(prefs.theme);
-      style_control_rebuild(prefs.zoom_scale_pct, prefs.window_opacity_pct);
-    }
+    if (changed_style) update_style(prefs);
 
     ImGui::Spacing();
     ImGui::Spacing();
@@ -269,8 +356,8 @@ static void draw_preferences_modal(PreferencesState &prefs) {
     ImGui::Spacing();
 
     if (ImGui::Button("Close", ImVec2(UI_ELEMENT_WIDTH * scale, 0))) {
-      ImGui::CloseCurrentPopup();
       prefs.show_preferences_modal = false;
+      ImGui::CloseCurrentPopup();
     }
 
     ImGui::EndPopup();
@@ -476,6 +563,9 @@ void menu_bar_draw(ViewState &view_state) {
       if (ImGui::MenuItem("Preferences...")) {
         view_state.preferences_state.show_preferences_modal = true;
       }
+      if (ImGui::MenuItem("Customize Colors...")) {
+        view_state.preferences_state.show_custom_colors = true;
+      }
       ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Help")) {
@@ -510,4 +600,5 @@ void menu_bar_draw(ViewState &view_state) {
   draw_preferences_modal(view_state.preferences_state);
   draw_about_modal(view_state.preferences_state);
   draw_licenses_modal(view_state.preferences_state);
+  draw_custom_colors_window(view_state.preferences_state);
 }

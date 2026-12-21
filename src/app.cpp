@@ -213,6 +213,7 @@ enum SettingsType {
   eSettingsType_Float,
   eSettingsType_Path,
   eSettingsType_Theme,
+  eSettingsType_Color,
 };
 
 struct SettingsDecl {
@@ -254,21 +255,41 @@ view_settings_system_cpu_chart_declarations(BumpArena &arena, ViewState *s) {
 
 static Array<SettingsDecl>
 view_settings_preferences_declarations(BumpArena &arena, ViewState *s) {
-  Array<SettingsDecl> result = Array<SettingsDecl>::create(arena, 11);
+  Array<SettingsDecl> result = Array<SettingsDecl>::create(arena, 28);
+  SettingsDecl *r = result.data;
 
   // clang-format off
   PreferencesState &p = s->preferences_state;
-  result.data[0]  = {"CpuPerCore=",       eSettingsType_Bool, &p.cpu_per_core};
-  result.data[1]  = {"ShowMenuOnAlt=",    eSettingsType_Bool, &p.show_menu_on_alt};
-  result.data[2]  = {"Theme=",            eSettingsType_Theme,&p.theme};
-  result.data[3]  = {"TargetFPS=",        eSettingsType_Int,  &p.target_fps};
-  result.data[4]  = {"ZoomScalePct=",     eSettingsType_Int,  &p.zoom_scale_pct};
-  result.data[5]  = {"WindowOpacityPct=", eSettingsType_Int,  &p.window_opacity_pct};
-  result.data[6]  = {"UpdatePeriod=",     eSettingsType_Float,&p.update_period};
-  result.data[7]  = {"FontPath=",         eSettingsType_Path, &p.font_path};
-  result.data[8]  = {"MonoFontPath=",     eSettingsType_Path, &p.mono_font_path};
-  result.data[9]  = {"DumpDir=",          eSettingsType_Path, &p.dump_dir};
-  result.data[10] = {"RecordingsDir=",    eSettingsType_Path, &p.recordings_dir};
+  r[0]  = {"CpuPerCore=",       eSettingsType_Bool, &p.cpu_per_core};
+  r[1]  = {"ShowMenuOnAlt=",    eSettingsType_Bool, &p.show_menu_on_alt};
+  r[2]  = {"Theme=",            eSettingsType_Theme,&p.theme};
+  r[3]  = {"TargetFPS=",        eSettingsType_Int,  &p.target_fps};
+  r[4]  = {"ZoomScalePct=",     eSettingsType_Int,  &p.zoom_scale_pct};
+  r[5]  = {"WindowOpacityPct=", eSettingsType_Int,  &p.window_opacity_pct};
+  r[6]  = {"UpdatePeriod=",     eSettingsType_Float,&p.update_period};
+  r[7]  = {"FontPath=",         eSettingsType_Path, &p.font_path};
+  r[8]  = {"MonoFontPath=",     eSettingsType_Path, &p.mono_font_path};
+  r[9]  = {"DumpDir=",          eSettingsType_Path, &p.dump_dir};
+  r[10] = {"RecordingsDir=",    eSettingsType_Path, &p.recordings_dir};
+
+  ImVec4 *col = p.custom_colors.colors;
+  r[11] = {"CustomColorBackground=",        eSettingsType_Color, &col[eConfigurableColor_Background]};
+  r[12] = {"CustomColorBorder=",            eSettingsType_Color, &col[eConfigurableColor_Border]};
+  r[13] = {"CustomColorPanel=",             eSettingsType_Color, &col[eConfigurableColor_Panel]};
+  r[14] = {"CustomColorPanelAccent=",       eSettingsType_Color, &col[eConfigurableColor_PanelAccent]};
+  r[15] = {"CustomColorPanelAccentStrong=", eSettingsType_Color, &col[eConfigurableColor_PanelAccentStrong]};
+  r[16] = {"CustomColorElement=",           eSettingsType_Color, &col[eConfigurableColor_Element]};
+  r[17] = {"CustomColorElementHovered=",    eSettingsType_Color, &col[eConfigurableColor_ElementHovered]};
+  r[18] = {"CustomColorElementActive=",     eSettingsType_Color, &col[eConfigurableColor_ElementActive]};
+  r[19] = {"CustomColorElementBg=",         eSettingsType_Color, &col[eConfigurableColor_ElementBg]};
+  r[20] = {"CustomColorElementBgHovered=",  eSettingsType_Color, &col[eConfigurableColor_ElementBgHovered]};
+  r[21] = {"CustomColorElementBgActive=",   eSettingsType_Color, &col[eConfigurableColor_ElementBgActive]};
+  r[22] = {"CustomColorText=",              eSettingsType_Color, &col[eConfigurableColor_Text]};
+  r[23] = {"CustomColorTextMuted=",         eSettingsType_Color, &col[eConfigurableColor_TextMuted]};
+  r[24] = {"CustomColorOk=",                eSettingsType_Color, &col[eConfigurableColor_Ok]};
+  r[25] = {"CustomColorErr=",               eSettingsType_Color, &col[eConfigurableColor_Err]};
+  r[26] = {"CustomColorWarn=",              eSettingsType_Color, &col[eConfigurableColor_Warn]};
+  r[27] = {"CustomColorInfo=",              eSettingsType_Color, &col[eConfigurableColor_Info]};
   // clang-format on
 
   return result;
@@ -308,6 +329,11 @@ static void *view_settings_read_open(ImGuiContext *,
   return nullptr;
 }
 
+static bool is_valid_color(const ImVec4 &vval) {
+  return std::isfinite(vval.x) && std::isfinite(vval.y) &&
+         std::isfinite(vval.z) && std::isfinite(vval.w);
+}
+
 static void view_settings_read_line(ImGuiContext *, ImGuiSettingsHandler *,
                                     void *entry, const char *line) {
   Array<SettingsDecl> *decls = static_cast<Array<SettingsDecl> *>(entry);
@@ -315,6 +341,7 @@ static void view_settings_read_line(ImGuiContext *, ImGuiSettingsHandler *,
 
   int val = 0;
   float fval = 0;
+  ImVec4 vval = {};
 
   for (SettingsDecl &decl : *decls) {
     const int prefix_len = str_check_prefix(decl.prefix, line);
@@ -355,6 +382,13 @@ static void view_settings_read_line(ImGuiContext *, ImGuiSettingsHandler *,
       }
       break;
     }
+    case eSettingsType_Color:
+      if (sscanf(line, "{%f,%f,%f,%f}", &vval.x, &vval.y, &vval.z, &vval.w) ==
+              4 &&
+          is_valid_color(vval)) {
+        *((ImVec4 *)decl.value) = vval;
+      }
+      break;
     }
 
     return;
@@ -412,6 +446,13 @@ static void view_settings_write_section(ImGuiTextBuffer *buf,
     case eSettingsType_Theme: {
       Theme *value = (Theme *)decl.value;
       buf->appendf("%s", theme_codename(*value));
+      break;
+    }
+    case eSettingsType_Color: {
+      ImVec4 *v = (ImVec4 *)decl.value;
+      if (is_color_set(*v)) {
+        buf->appendf("{%.9g,%.9g,%.9g,%.9g}", v->x, v->y, v->z, v->w);
+      }
       break;
     }
     }
@@ -588,6 +629,8 @@ App *app_create(const AppParams &params) {
     ZoneScopedN("app_create: style_control");
     style_control_init(view_state.preferences_state.theme, main_scale,
                        view_state.preferences_state.target_fps);
+    style_control_override_custom_colors(
+        view_state.preferences_state.custom_colors);
     style_control_rebuild(view_state.preferences_state.zoom_scale_pct,
                           view_state.preferences_state.window_opacity_pct);
     style_control_load_fonts(view_state.preferences_state.font_path,

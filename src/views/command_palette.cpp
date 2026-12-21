@@ -60,6 +60,10 @@ static void cmd_open_preferences(ViewState &vs) {
   vs.preferences_state.show_preferences_modal = true;
 }
 
+static void cmd_open_custom_colors(ViewState &vs) {
+  vs.preferences_state.show_custom_colors = true;
+}
+
 static void cmd_toggle_per_core_cpu(ViewState &vs) {
   vs.preferences_state.cpu_per_core = !vs.preferences_state.cpu_per_core;
   vs.system_cpu_chart_state.y_axis_fitted = 0;
@@ -124,6 +128,7 @@ static const Command g_commands[] = {
     {"Toggle stacked CPU chart", 0, cmd_toggle_stacked},
     {"Toggle menu bar on Alt", 0, cmd_toggle_menu_on_alt},
     {"Open Preferences...", 0, cmd_open_preferences},
+    {"Customize Colors...", 0, cmd_open_custom_colors},
     {"Open command palette", ImGuiMod_Ctrl | ImGuiKey_P, cmd_open_palette},
     {"Show licenses", 0, cmd_show_licenses},
     {"About Prock", 0, cmd_show_about},

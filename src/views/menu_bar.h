@@ -18,6 +18,7 @@ struct PreferencesState {
   bool show_preferences_modal = false;
   bool show_about_modal = false;
   bool show_licenses_modal = false;
+  bool show_custom_colors = false;
   bool font_needs_reload = false; // Signal to reload font atlas
   bool show_debug_fps = false;    // Debug-only FPS overlay; flip in code
   bool show_menu_on_alt = false;
@@ -31,6 +32,8 @@ struct PreferencesState {
   Array<FontEntry> font_list;
   // Shared by the font picker popups; reset when a picker opens.
   char font_filter[128] = {};
+
+  ColorsConfig custom_colors;
 };
 
 struct ViewState;
